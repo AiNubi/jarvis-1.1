@@ -5,6 +5,7 @@
 !*.py
 !*.pyw
 !README.md
+!DISCLAIMER.md
 !SETUP_PROMPT.md
 !config.example.json
 !jarvis.ico

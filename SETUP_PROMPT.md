@@ -55,7 +55,7 @@ You are setting up Jarvis, a local assistant for Windows, on this computer. Work
 
 1. Before you install or download anything, list it with its size and wait for my yes. One yes may cover the whole list.
 2. Never ask me to paste a password, key or token into this chat, and never print one. I sign in to websites and type keys into files myself.
-3. I accept licences myself. Show me the name and the link. Before step 1, show me this and wait until I accept it: "Jarvis is provided as is, without warranty. You install and use it at your own risk, and to the extent the law allows, its author is not responsible for anything that happens to your computer, files, accounts or data."
+3. I accept licences myself. Show me the name and the link. Before step 1, show me this and wait until I accept it: "Jarvis is provided as is, without warranty. You install and use it at your own risk, and to the extent the law allows, its author is not responsible for anything that happens to your computer, files, accounts or data. The full text is in DISCLAIMER.md."
 4. Never overwrite an existing `config.json`, `contacts.json`, `settings.json`, `reminders.json`, `trip.json` or `notes` folder. Never upload them.
 5. Do not change program code to get past an error. Show me the error and suggest a fix.
 6. Do not delete anything or stop programs that you did not start.

@@ -51,4 +51,8 @@ Jarvis is provided "as is", without warranty of any kind. You install and use it
 
 Version 1.1 was tested on the author's own Windows 11 PC and passed all of its automatic checks there. Other computers differ, so problems are still possible. The AI models, programs and websites Jarvis works with belong to their own makers and have their own terms.
 
+AI makes mistakes: check what matters, and never use Jarvis for emergencies or in place of professional advice. You are responsible for what you make, record and publish with him, and for the costs and terms of other makers' services. Adult mode is optional and only for people of 18 or older. This is an independent hobby project, not connected with Marvel, Disney or any other company named here.
+
+**The full text is in [DISCLAIMER.md](DISCLAIMER.md). By installing or using Jarvis you accept it.**
+
 **Use Jarvis for Love and Peace.**
