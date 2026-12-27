@@ -1,5 +1,6 @@
 """The recorder: his page captures the screen or the microphone, and every second of it is written to this PC at once."""
 import base64
+import json
 import re
 import shutil
 import subprocess
@@ -11,6 +12,7 @@ from pathlib import Path
 
 import cinema
 import prefs
+import window
 from studios import STUDIOS
 
 HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -58,8 +60,50 @@ class Recorder:
         r = {"id": uuid.uuid4().hex[:12], "kind": kind, "ext": ext, "title": title, "at": now, "done": False}
         self.path(r).touch()
         prefs.write(self.dir / f"{r['id']}.json", r)
-        self.live = {**r, "next": 0, "heard": now}
+        self.live = {**r, "next": 0, "heard": now, "sign": bool(body.get("sign")), "halt": False, "pause": False, "ran": 0, "from": now}
+        self.sign(True)
         return {"ok": True, "id": r["id"], "say": "Recording, sir."}
+
+    def sign(self, on):
+        """Tells switch.pyw to show its red Stop button, which Windows leaves out of the recording. Refreshed with every second that arrives."""
+        f = window.PROFILE / "recording.json"
+        try:
+            if on and self.live["sign"]:
+                window.PROFILE.mkdir(exist_ok=True)
+                f.write_text(json.dumps({"since": self.live["at"], "ran": self.ran(), "paused": self.live["pause"], "now": time.time()}), encoding="utf-8")
+            elif not on:
+                f.unlink(missing_ok=True)
+        except OSError:                                              # being read at this moment; the next second tries again
+            pass
+
+    def ran(self):
+        r = self.live
+        return r["ran"] + (0 if r["pause"] else time.time() - r["from"])
+
+    def hold(self, body):
+        """Pause, or go on. Asked by the button beside Stop, or by his page."""
+        r, on = self.live, bool(body.get("on"))
+        if not r:
+            return {"ok": False}
+        if on != r["pause"]:
+            r["ran"], r["from"] = self.ran(), time.time()
+            r["pause"] = on
+            self.sign(True)
+        return {"ok": True, "paused": on}
+
+    def halt(self, body):
+        if self.live:
+            self.live["halt"] = True                                 # his page hears it with its next second
+        return {"ok": bool(self.live)}
+
+    def beat(self, body):
+        """Every second, also when nothing on the screen moves: has the red button been pressed?"""
+        r = self.live
+        if not r or body.get("id") != r["id"]:
+            return {"ok": False}
+        r["heard"] = time.time()
+        self.sign(True)
+        return {"ok": True, "stop": r["halt"], "pause": r["pause"]}
 
     def piece(self, body):
         r = self.live
@@ -75,6 +119,7 @@ class Recorder:
         if not r or body.get("id") != r["id"]:
             return {"ok": False, "say": "That recording is closed, sir."}
         self.live = None
+        self.sign(False)
         if not self.path(r).stat().st_size:
             self.erase(r)
             return {"ok": False, "say": "Nothing was recorded, sir."}
@@ -112,7 +157,7 @@ class Recorder:
             try:
                 with open(target, "xb") as out, open(self.path(r), "rb") as src:
                     shutil.copyfileobj(src, out, 1 << 22)
-                return {"ok": True, "say": f"Saved to your downloads as {target.stem}, sir."}
+                return {"ok": True, "file": target.name, "say": f"Saved to your downloads as {target.stem}, sir."}
             except FileExistsError:
                 continue
             except OSError:
@@ -138,12 +183,18 @@ class Recorder:
             return (206 if ask or len(data) < size else 200), TYPES[r["ext"]], data, {"Content-Range": f"bytes {a}-{z}/{size}", "Accept-Ranges": "bytes"}
         if method != "POST":
             return None
-        if path in ("start", "piece", "end"):
+        if path in ("start", "piece", "end", "halt", "beat", "hold"):
             with self.lock:
                 return getattr(self, path)(body)
         r = next((r for r in self.all() if r["id"] == body.get("id")), None)
         if path == "save":
             return self.save(r) if r else {"ok": False, "say": "I cannot find that recording, sir."}
+        if path == "folder":                                         # the Downloads folder, with the saved film marked in it
+            name = str(body.get("file") or "")
+            target = cinema.DOWNLOADS / name
+            there = bool(name) and name == Path(name).name and target.is_file()
+            subprocess.Popen(f'explorer.exe /select,"{target}"' if there else ["explorer.exe", str(cinema.DOWNLOADS)])
+            return {"ok": True, "say": "Here it is, sir."}
         if path == "delete":
             if not r:
                 return {"ok": False, "say": "I cannot find that recording, sir."}

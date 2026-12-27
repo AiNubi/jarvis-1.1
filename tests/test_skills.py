@@ -425,6 +425,13 @@ def main():
             assert post("/record/piece", {"id": r["id"], "n": 0, "data": b64(b"0123")})["ok"]
             assert not post("/record/piece", {"id": r["id"], "n": 0, "data": b64(b"0123")})["ok"]          # never twice
             assert post("/record/piece", {"id": r["id"], "n": 1, "data": b64(b"456789")})["ok"]
+            assert post("/record/hold", {"on": True})["paused"] and post("/record/beat", {"id": r["id"]})["pause"]
+            held = rec.ran()
+            time.sleep(.15)
+            eq(rec.ran(), held)                                      # the clock stands still while he is paused
+            assert not post("/record/hold", {"on": False})["paused"] and rec.ran() >= held
+            assert not post("/record/beat", {"id": r["id"]})["stop"] and post("/record/halt")["ok"] and post("/record/beat", {"id": r["id"]})["stop"]
+            assert not (recorder.window.PROFILE / "recording.json").exists()                                 # only his own window asks for the bar
             eq(w.get("/record/state")["recordings"], [])
             assert post("/record/end", {"id": r["id"], "secs": 2.4})["ok"] and not w.srv.modules["/update/"].busy()
             have = w.get("/record/state")["recordings"]
@@ -564,9 +571,9 @@ def main():
             for text, want in (("can you please close this page", ["", True]), ("Jarvis, can you please close those menus?", ["", False]), ("pull up the menu", ["", True]), ("I want you to close all of the menus now", ["", False]), ("bring the menu back", ["", True])):
                 eq((text, go(text)), (text, want))
             go("open the recorder menu")
-            eq(p.js("document.querySelectorAll('#sheet input')[1].checked"), False)
-            go("tick hide Jarvis while the screen is recorded")
-            eq(p.js("document.querySelectorAll('#sheet input')[1].checked"), True)
+            eq(p.js("document.querySelectorAll('#sheet input')[2].checked"), False)
+            go("tick show Jarvis in the recording")
+            eq(p.js("document.querySelectorAll('#sheet input')[2].checked"), True)
             p.js("Rec.start = k => { did.push('pressed ' + k); }; 0")
             go("press record screen")
             eq(p.js("did.at(-1)"), "pressed screen")

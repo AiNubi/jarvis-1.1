@@ -302,33 +302,38 @@ add('web', 'Web studio', '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c
 // ---- RECORDER: the screen, or a voice, written to this PC second by second ---------------------------------
 const Rec = window.Rec = {
   on: false, id: '', n: 0, began: 0, rec: null, tracks: [], ctx: null, line: null, meter: null,
-  async mic() {                                                       // the same microphone his ears chose
+  async mic() {                                                       // a microphone that does not answer never holds up the recording
+    const got = Rec.mic_(); let late = false; const t = await Promise.race([got, new Promise(r => setTimeout(() => { late = true; r(null); }, 7000))]);
+    if (late) got.then(x => x.stop(), () => {}); return t;
+  },
+  async mic_() {                                                       // the same microphone his ears chose
     await Mic.pick().catch(() => {}); const t = Mic.track?.readyState === 'live' ? Mic.track.clone() : (await Mic.open()).getAudioTracks()[0];
     if (!Ears.on) Mic.release(); return t;
   },
-  async start(kind, withMic, hide, smooth) {
+  async start(kind, withMic, him, smooth, silent) {                     // him: he may be seen in the film; otherwise he hides before it begins
     if (Rec.on) return tell(Rec.rec ? 'I am already recording, sir.' : 'Choose a screen in the box, sir, or press Cancel there.');
-    const mine = []; Rec.on = true; Rec.quit = false;                  // once it runs only his name reaches him, so nothing you say is taken as an order
+    const mine = [], away = APP && kind === 'screen' && !him; let hid = false; Rec.on = true; Rec.quit = Rec.deaf = false; Rec.why = ''; Rec.paint();                  // once it runs only his name reaches him, so nothing you say is taken as an order
     try {
       let picture = null, sounds = [];
       if (kind === 'screen') {
         // Chrome draws its box with the screens in the middle of his window, which is cut away while he floats: unseen, it blocks everything. So he is whole until you have chosen.
-        if (APP) { Desk.whole = true; Desk.look(); await Desk.sent; show('Choose what to record in the box, sir, then press Share. Cancel closes it.'); }
-        const d = await navigator.mediaDevices.getDisplayMedia({video: {displaySurface: 'monitor', frameRate: {ideal: 30, max: 30}, width: {max: smooth ? 2560 : 3840}, height: {max: smooth ? 1440 : 2160}}, audio: true, systemAudio: 'include', monitorTypeSurfaces: 'include', surfaceSwitching: 'include'}).finally(() => { Desk.whole = false; if (APP) { show(''); Desk.look(); } });
+        if (APP) { Desk.whole = true; Desk.look(); await Desk.sent; show('Starting the recording, sir. If a box appears, click the picture of your screen, then Share.'); }
+        const d = await navigator.mediaDevices.getDisplayMedia({video: {displaySurface: 'monitor', frameRate: {ideal: 30, max: 30}, width: {max: smooth ? 2560 : 3840}, height: {max: smooth ? 1440 : 2160}}, audio: !silent, systemAudio: 'include', monitorTypeSurfaces: 'include', surfaceSwitching: 'include'}).finally(() => { Desk.whole = false; if (APP) { show(''); Desk.look(); } });
         mine.push(...d.getTracks()); picture = d.getVideoTracks()[0]; sounds = d.getAudioTracks(); if (Rec.quit) throw Object.assign(new Error('Very well, sir. Nothing was recorded.'), {told: true});
       }
-      if (kind === 'voice' || withMic) { const m = await Rec.mic(); mine.push(m); sounds.push(m); }
+      if (kind === 'voice' || withMic) { const m = await Rec.mic().catch(e => { if (kind === 'voice') throw e; }); if (m) { mine.push(m); sounds.push(m); } else if (kind === 'voice') throw Object.assign(new Error('Your microphone does not answer, sir.'), {told: true}); else Rec.deaf = true; }
       Rec.ctx = new AudioContext(); const mix = Rec.ctx.createMediaStreamDestination(); Rec.meter = Rec.ctx.createAnalyser(); Rec.meter.fftSize = 2048;
       for (const t of sounds) { const s = Rec.ctx.createMediaStreamSource(new MediaStream([t])); s.connect(mix); s.connect(Rec.meter); }
       const [type, ext] = (picture ? [['video/mp4;codecs=avc1.640033,mp4a.40.2', 'mp4'], ['video/mp4', 'mp4'], ['video/webm', 'webm']] : [['audio/mp4;codecs=mp4a.40.2', 'm4a'], ['audio/mp4', 'm4a'], ['audio/webm', 'weba']]).find(([t]) => MediaRecorder.isTypeSupported(t));
-      const r = await post('/record/start', {kind, ext}); if (!r.ok) throw Object.assign(new Error(r.say), {told: true});
-      Object.assign(Rec, {id: r.id, n: 0, began: Date.now(), tracks: mine, line: Promise.resolve(), lost: false});
+      const r = await post('/record/start', {kind, ext, sign: APP && kind === 'screen'}); if (!r.ok) throw Object.assign(new Error(r.say), {told: true});
+      Object.assign(Rec, {id: r.id, n: 0, began: Date.now(), tracks: mine, line: Promise.resolve(), lost: false, held: false, ran: 0});
       const rec = Rec.rec = new MediaRecorder(new MediaStream([...(picture ? [picture] : []), ...(sounds.length ? mix.stream.getAudioTracks() : [])]), {mimeType: type, ...(picture ? {videoBitsPerSecond: 12e6} : {}), audioBitsPerSecond: 192000});
       rec.ondataavailable = e => { if (e.data.size) Rec.line = Rec.line.then(() => Rec.send(e.data)); };
       rec.onstop = () => Rec.finish(); if (picture) picture.onended = () => Rec.stop();      // Chrome's own Stop sharing button
-      rec.start(1000); Rec.sign(kind); shut(); if (hide && APP) post('/window/hide');
+      if (APP && kind === 'screen') { shut(); show(''); if (away) { hid = true; await post('/window/hide'); } await new Promise(f => setTimeout(f, 700)); } else { Rec.sign(kind); if (Rec.deaf) show('I am recording without your voice, sir: the microphone does not answer.'); }      // on his own window the Stop button is switch.pyw's, which no recording shows
+      Rec.began = Date.now(); rec.start(1000); Rec.paint(); Rec.pulse = setInterval(async () => { const r = await post('/record/beat', {id: Rec.id}); if (!r.ok || !Rec.rec) return; if (r.stop) Rec.stop(); else if (r.pause !== Rec.held && !Rec.asking) Rec.still(r.pause); }, 500);
     } catch (e) {
-      mine.forEach(t => t.stop()); Rec.ctx?.close(); Rec.ctx = null; Rec.on = false; if (e.told) return tell(e.message);
+      mine.forEach(t => t.stop()); Rec.ctx?.close(); Rec.ctx = null; Rec.rec = null; Rec.on = false; if (hid) post('/window/show'); console.warn('recorder', e); Rec.why = `It did not start: ${e.message || e.name}`; Rec.paint(); if (e.told) return tell(e.message);
       if (kind === 'screen' && e.name === 'InvalidStateError') { if (free()) await open('record'); return tell('Press Record screen, sir. Chrome wants that click from you.'); }
       return tell(e.name === 'NotAllowedError' ? (kind === 'screen' ? 'No screen was chosen, sir.' : 'I may not use the microphone, sir. Allow it when Chrome asks.') : e.name === 'NotFoundError' ? 'I find no microphone, sir.' : 'The recording did not start, sir.');
     }
@@ -341,28 +346,50 @@ const Rec = window.Rec = {
     }
   },
   sign(kind) {
-    const time = el('span'), show = () => { const s = Math.floor((Date.now() - Rec.began) / 1000); time.textContent = `${kind === 'screen' ? 'Screen' : 'Voice'} ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-    document.body.append(el('div', {id: 'rec'}, el('i'), time, btn('Stop', () => Rec.stop()))); show(); Rec.clock = setInterval(show, 500);
+    const time = el('span'), show = () => { const s = Math.floor(Rec.secs); time.textContent = `${Rec.held ? 'Paused, ' : ''}${kind === 'screen' ? 'Screen' : 'Voice'} ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+    document.body.append(el('div', {id: 'rec'}, el('i'), time, (b => { b.classList.add('hold'); return b; })(btn('\u275a\u275a Pause', () => Rec.hold(!Rec.held))), btn('Stop recording', () => Rec.stop()))); show(); Rec.clock = setInterval(show, 500);
   },
+  get secs() { return Rec.ran + (Rec.held ? 0 : (Date.now() - Rec.began) / 1000); },
+  still(on) {                                                          // what is paused is simply not in the film
+    if (!Rec.rec || Rec.rec.state === 'inactive' || on === Rec.held) return; Rec.ran = Rec.secs; Rec.began = Date.now(); Rec.held = on; on ? Rec.rec.pause() : Rec.rec.resume(); Rec.paint();
+    const b = $('#rec .hold'); if (b) b.textContent = on ? '\u25b6 Resume' : '\u275a\u275a Pause';
+  },
+  async hold(on) { Rec.still(on); Rec.asking = true; await post('/record/hold', {on}); Rec.asking = false; },
+  paint() {},                                                         // the open Recorder page: Record while he does not, Stop while he does
   stop() { if (!Rec.rec) Rec.quit = true; else if (Rec.rec.state !== 'inactive') Rec.rec.stop(); },
   async finish() {
-    const secs = (Date.now() - Rec.began) / 1000; clearInterval(Rec.clock); $('#rec')?.remove(); Rec.tracks.forEach(t => t.stop()); await Rec.line; Rec.ctx?.close(); Rec.ctx = Rec.meter = Rec.rec = null;
-    const lost = Rec.lost, r = await post('/record/end', {id: Rec.id, secs}); Rec.on = false; if (APP) await post('/window/show'); if (free()) await open('record'); await tell(lost ? 'The recording stopped early, sir. What was written is kept.' : r.say);
+    const secs = Rec.secs; clearInterval(Rec.clock); clearInterval(Rec.pulse); $('#rec')?.remove(); Rec.tracks.forEach(t => t.stop()); await Rec.line; Rec.ctx?.close(); Rec.ctx = Rec.meter = Rec.rec = null;
+    const lost = Rec.lost, r = await post('/record/end', {id: Rec.id, secs}); Rec.on = false; Rec.paint(); if (APP) await post('/window/show'); if (free()) await open('record'); await tell(lost ? 'The recording stopped early, sir. What was written is kept.' : r.say);
   },
 };
+// neon tubes: a rounded square, a ring and a symbol, each drawn as a coloured glow with a white-hot line in its middle
+const TUBES = {play: '<path d="M42 35v30l26-15z"/>', pause: '<path d="M43 37v26M57 37v26"/>', stop: '<rect x="38" y="38" width="24" height="24" rx="3"/>', dot: '<circle cx="50" cy="50" r="10"/>', mic: '<rect x="44" y="31" width="12" height="22" rx="6"/><path d="M37 47a13 13 0 0 0 26 0M50 60v8"/>'};
+function neon(b, symbol, text) {
+  if (b.dataset.tube === symbol) return; b.dataset.tube = symbol; b.classList.add('neon');
+  const lines = `<rect x="8" y="8" width="84" height="84" rx="11"/><circle cx="50" cy="50" r="29"/><g class="sign">${TUBES[symbol]}</g>`, pic = el('span', {className: 'tube'});
+  pic.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true"><g class="gas">${lines}</g><g class="core">${lines}</g></svg>`; b.replaceChildren(pic, el('span', {textContent: text}));
+}
 add('record', 'Recorder', '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>', () => {
   const note = notice(), list = el('div'), tick = (text, on) => { const c = el('input', {type: 'checkbox', checked: on}); return [c, el('label', {className: 'tick'}, c, text)]; };
-  const [mic, micRow] = tick('Record my voice too', true), [hide, hideRow] = tick('Hide Jarvis while the screen is recorded', false), [smooth, smoothRow] = tick('Smoother movement, less sharp text', false), bar = el('i');
+  const [mic, micRow] = tick('Record my voice too', true), [sound, soundRow] = tick('Record the sound of the PC', true), [hide, hideRow] = tick('Show Jarvis in the recording', false), [smooth, smoothRow] = tick('Smoother movement, less sharp text', false), bar = el('i');
   let last = null; const long = s => s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min` : s >= 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s} s`;
   const fill = async () => {
     const r = await get('/record/state'); if (!r) { note.textContent = OLD; return; } const now = r.recordings.map(x => x.id).join(); if (now === last) return; last = now;
     list.replaceChildren(...r.recordings.map(x => { const play = el(x.kind === 'screen' ? 'video' : 'audio', {controls: true, preload: 'metadata', src: '/record/play/' + x.id}); play.setAttribute('aria-label', x.title);
+      const link = (text, run) => el('a', {href: '#', className: 'get', textContent: text, onclick: e => { e.preventDefault(); run(); }}), said = el('small'), where = link('Open the Downloads folder', () => post('/record/folder', {file: where.file})); where.hidden = true;
+      const down = link('\u2b07 Download to my Downloads folder', async () => { if (down.busy) return; down.busy = true; said.textContent = 'Saving\u2026'; const r = await post('/record/save', {id: x.id}); down.busy = false; said.textContent = r.say; if (r.ok) { where.file = r.file; where.hidden = false; } });
       return el('div', {className: 'sound'}, el('b', {textContent: x.title}), el('small', {textContent: `${x.secs ? long(x.secs) + ', ' : ''}${(x.size / 1e6).toFixed(x.size < 1e7 ? 1 : 0)} MB${x.cut ? ', stopped early' : ''}`}), play,
-        el('div', {className: 'tags'}, btn('Save to Downloads', async () => { note.textContent = 'Saving\u2026'; note.textContent = (await post('/record/save', {id: x.id})).say; }), twice('Delete', async () => { note.textContent = (await post('/record/delete', {id: x.id})).say; fill(); }))); }));
+        el('div', {className: 'tags'}, down, twice('Delete', async () => { note.textContent = (await post('/record/delete', {id: x.id})).say; fill(); })), said, where); }));
   };
   fill(); const buf = new Uint8Array(2048), t = setInterval(() => { if (!Rec.meter) { bar.style.width = '0'; return; } Rec.meter.getByteTimeDomainData(buf); bar.style.width = Math.min(100, Math.max(...buf.map(v => Math.abs(v - 128))) * 1.6) + '%'; }, 100), again_ = setInterval(fill, 2000);
-  return {draw: [btn('Record screen', () => Rec.start('screen', mic.checked, hide.checked, smooth.checked), true), micRow, hideRow, smoothRow, btn('Record voice only', () => Rec.start('voice'), true), el('div', {className: 'meter', title: 'How loud it is'}, bar), note, list,
-    hint('A box asks which screen or window: click its picture, then Share. Switch on \u201cShare with system audio\u201d there to record the sound of the PC. Everything stays on this PC. Say \u201crecord my voice\u201d and \u201cJarvis, stop recording\u201d. Tell people when you record them. Netflix and other paid films record as a black picture.')], leave: () => { clearInterval(t); clearInterval(again_); }};
+  const go = btn('Record screen', () => Rec.start('screen', mic.checked, hide.checked, smooth.checked, !sound.checked), true), voice = btn('Record voice only', () => Rec.start('voice'), true), halt = btn('Stop recording', () => Rec.stop(), true), rest = btn('', () => Rec.hold(!Rec.held)), now_ = el('p', {className: 'rec-now'});
+  neon(go, 'dot', 'Record screen'); neon(voice, 'mic', 'Record voice only'); neon(halt, 'stop', 'Stop recording'); halt.classList.add('hot'); go.classList.add('hot'); now_.setAttribute('role', 'status');
+  let idle_ = [], live_ = null; const paint = () => { for (const c of idle_) c.hidden = !!Rec.rec; if (live_) live_.hidden = !Rec.rec && !Rec.on && !Rec.why; const run = !!Rec.rec; go.disabled = voice.disabled = Rec.on && !run; halt.hidden = rest.hidden = !run; if (bar.parentNode) bar.parentNode.hidden = !run; neon(rest, Rec.held ? 'play' : 'pause', Rec.held ? 'Resume' : 'Pause'); now_.textContent = run ? (Rec.held ? 'Paused. Nothing is being recorded.' : 'Recording now.') : Rec.on ? 'Starting\u2026' : Rec.why || ''; };
+  paint(); Rec.paint = paint;
+  const card = (title, ...kids) => el('section', {className: 'rec-card'}, el('h3', {textContent: title}), ...kids), idle = [card('Record my screen', micRow, soundRow, hideRow, smoothRow, go), card('Record only my voice', el('small', {textContent: 'No picture, just the microphone.'}), voice)];
+  const run_ = card('Recording', now_, el('div', {className: 'meter', title: 'How loud it is'}, bar), el('div', {className: 'rec-row'}, rest, halt)), mine_ = card('My recordings', note, list); idle_ = idle; live_ = run_; paint();
+  return {draw: [...idle, run_, mine_,
+    hint('Press Record screen: I hide, and your whole screen is recorded. Pause and Stop stay at the top of your screen; you see them, the film does not. Press Stop when you are done, and the film appears here. Close what nobody should see first. Everything stays on this PC. Say \u201crecord my voice\u201d and \u201cJarvis, stop recording\u201d. Tell people when you record them. Netflix and other paid films record as a black picture.')], leave: () => { clearInterval(t); clearInterval(again_); if (Rec.paint === paint) Rec.paint = () => {}; }};
 }, 'films');
 
 // ---- ENTERTAINMENT: streaming, sports and music, in a window he places but never controls --------------
@@ -396,6 +423,7 @@ route('good morning', R("(?:good morning|(?:give me |read me |what(?:'s| is) )?(
 const SITE = {'clone voice': 'clonevoice', clonevoice: 'clonevoice', artistly: 'artistly', 'video express': 'videoexpress', videoexpress: 'videoexpress'}, SITES_ = '(clone ?voice|artistly|video ?express)(?:\\s*(?:\\.|dot)\\s*(?:ai|a i|app))?';
 const siteOf = t => SITE[t.toLowerCase()] || t.toLowerCase().replace(' ', '');
 route('open site', R('(?:(?:open|start|launch|use|show me|go to)\\s+)?' + SITES_), m => Web.open({site: siteOf(m[1])}));
+route('pause recording', R('(pause|hold|resume|continue|unpause|go on with|carry on)(?: the| my| with the)?(?: screen| voice)? ?(?:recording|recorder)'), async m => { if (!Rec.rec) return tell('I am not recording, sir.'); await Rec.hold(/pause|hold/i.test(m[1]) && !/^un/i.test(m[1])); });
 route('stop recording', R('(?:stop|end|finish)(?: the| my)?(?: screen| voice)? ?(?:recording|recorder)'), async () => { if (!Rec.on) return tell('I am not recording, sir.'); const asked = !Rec.rec; Rec.stop(); if (asked) await tell('Press Cancel in the box, sir. Nothing is being recorded.'); });
 route('record screen', R('(?:start (?:a |the )?)?(?:record|recording|capture)(?:ing)?(?: of)? (?:my |the )?(?:pc |computer )?(?:screen|desktop|display)|(?:start |make |take )?(?:a |the )?screen (?:record(?:ing|er)?|capture)'), () => Rec.start('screen', true));
 route('record voice', R('(?:start (?:a |the )?)?(?:record|recording)(?:ing)? (?:my |a |the |some )?(?:voice|audio|voice (?:memo|note|recording))|(?:start |make |take |open )?(?:a |the |new )*voice (?:record(?:ing|er)|memo|note)'), () => Rec.start('voice'));
