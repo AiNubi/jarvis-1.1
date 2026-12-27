@@ -48,3 +48,5 @@ These names belong to their owners.
 Jarvis is provided "as is", without warranty of any kind. You install and use it at your own risk. To the extent the law allows, the author is not responsible for anything that happens to your computer, files, accounts or data, or for any other loss that comes from installing or using it. Back up important files first.
 
 Version 1.0 was tested on the author's own Windows 11 PC and passed all of its automatic checks there. Other computers differ, so problems are still possible. The AI models, programs and websites Jarvis works with belong to their own makers and have their own terms.
+
+**Use Jarvis for Love and Peace.**
