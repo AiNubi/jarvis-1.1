@@ -215,7 +215,7 @@ const Ears = {
   hear(text, final) {
     text = text.trim();
     if (!text) return;
-    if (this.free && (window.Web?.show || window.Rec?.rec) && !this.buffer && !NAME.test(text)) return;      // a film is playing or a recording runs: only his name counts
+    if (this.free && (window.Web?.show || window.Rec?.rec) && !this.buffer && !NAME.test(text) && !window.Typing?.on && !(final && !window.Rec?.rec && window.Hud?.opens(text))) return;      // a film is playing or a recording runs: only his name counts, or the words for the box he types in, or "open the notes"
     if (INTERRUPT.test(text)) {                                    // never buffered, not even waiting for "final"
       const now = performance.now();
       this.clear(); if (final) this.tainted = false;
@@ -246,7 +246,7 @@ const Ears = {
     said = said.replace(NAME, '').trim();
     if (!said) { speak('Sir?'); return; }
     if (this.free) cut();
-    status('heard', said);
+    status('heard', said); this.spoke = performance.now();
     if (!this.free) this.stop();                                   // the button is one sentence at a time
     ask(said);
   },
@@ -258,7 +258,7 @@ const Ears = {
     status('listening'); this.paint();
   },
   // His own ears, on this PC. Chrome's, which need the internet, only when his own are missing or the settings ask for them.
-  own: false, why: '',
+  own: false, why: '', spoke: -1e9,                               // when you last SAID something to him, as against typing it
   async choose() {
     const mine = window.CHROME_EARS ? {own: false, why: 'a test asks for Chrome\u2019s hearing'} : await LocalEars.ready(); this.own = mine.own; this.why = mine.why;
     return mine.own ? LocalEars : window.SpeechRecognition || window.webkitSpeechRecognition;

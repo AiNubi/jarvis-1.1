@@ -22,9 +22,10 @@ async function brain(text, mine) {
 async function ask(text) {
   text = String(text || '').trim();
   if (!text) return;
+  const spoken = performance.now() - Ears.spoke < 1500;
   for (const r of ROUTES) {
     const m = r.pattern.exec(text);
-    if (m && await r.handler(m, text) !== false) return idleIfQuiet();
+    if (m && await r.handler(m, text) !== false) { if (spoken && window.Hud?.asked(text)) window.Typing?.follow(Hud.asked(text)); return idleIfQuiet(); }
   }
   const mine = ++turn;
   cut(); show(''); status('thinking', text);

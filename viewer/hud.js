@@ -63,6 +63,7 @@ route('pull menu', S(`(?:show|open|bring|pull|get|give|put|see|display|unhide)(?
 // registered by skills.js, after the sentences that do more than open a page ("show me my trip" also reads it)
 const openByName = () => route('open page', S('(open|show|go|take|switch|bring|pull|give|get|see|start|display)(?: me)?(?: up| back| out| over)?(?: to| into)? (.+?)(?: (?:up|out))?'), async (m, text) => {
   if (/\b(?:app|program)\b/i.test(m[2])) return false; const id = pageOf(m[2]); if (!id) return false;
+  if (!free() && window.Web?.show) await Web.close();                // YouTube or a website makes room by itself
   if (!free()) { await tell('Say \u201cclose it\u201d first, sir; then I can open that.'); return; }
   cut(); if (clean()) bare(false); await open(id);
 });
@@ -75,5 +76,14 @@ route('press', S('(press|click(?: on)?|tap|push|hit|tick|untick|check|uncheck)(?
   if (new Set(got.map(g => g[0])).size > 1 || got.length > 1) { await tell('There are several like that, sir. Please press the one you mean.'); return; }
   cut(); if (box) { const on = !/^un/i.test(m[1]); if (!tick || box.checked !== on) box.click(); } else e.click();
 });
-window.Hud = {bare, openByName, get clean() { return clean(); }};
+// which page a sentence asks for; whether it closes one; which button of the open page it names. For Typing: these stay orders while he types.
+const OPENS = S('(?:open|show|go|take|switch|bring|pull|give|get|see|start|display)(?: me)?(?: up| back| out| over)?(?: to| into)? (.+?)(?: (?:up|out))?'), SHUTS = S(`(?:${away_} ${those}(?:menus?|pages?|panels?|tabs?|windows?)|(?:close|exit|leave|shut)(?: (?:it|this|that))?)`), CLOSES = S('(?:close|exit|leave|shut)(?: down)? (.+?)');
+const titles = () => [...document.querySelectorAll('#menu button')].map(b => [plain(b.textContent), b.dataset.page]);
+const named = text => titles().find(([t]) => t === plain(text.replace(/^\W*(?:(?:jarvis|please|the|my)[\s,]+)+/i, '')))?.[1] || '';
+const asked = text => { const m = OPENS.exec(text); return m && !/\b(?:app|program)\b/i.test(m[1]) ? pageOf(m[1]) : named(text); };
+const opens = text => { const m = OPENS.exec(text); return /^\W*(?:please |can you |could you )?(?:open|go to)\b/i.test(text) && !!m && !!pageOf(m[1]); };
+const closes = text => SHUTS.test(text) || !!Menu.state.page && pageOf(CLOSES.exec(text)?.[1] || '') === Menu.state.page;
+const button = text => { const t = plain(text); return t.includes(' ') && [...$('#sheet').querySelectorAll('button')].some(b => b.offsetParent && !b.disabled && plain(b.textContent) === t) ? t : ''; };
+route('page name', S('(?:the |my )?[a-z0-9][a-z0-9 ]{2,24}'), async (m, text) => { const id = named(text); if (!id || !free() || !plain(text).includes(' ')) return false; cut(); if (clean()) bare(false); await open(id); });      // "Story studio." is enough
+window.Hud = {asked, opens, closes, button, bare, openByName, get clean() { return clean(); }};
 })();

@@ -1,8 +1,10 @@
-# Jarvis 1.0
+# Jarvis 1.1
 
 You can talk to him without the internet: he hears you, thinks and answers on this PC.
 
-In 1.0: a menu you can hide, eight holograms to choose from, a calm British voice made on your own PC; lists and a calendar that stay open until you choose.
+New in 1.1: eight new interfaces, eight new holograms, and typing by voice: ask for any page of the menu, then just speak, and he writes it there. "Done" when you are finished.
+
+Since 1.0: a menu you can hide, eight holograms to choose from, a calm British voice made on your own PC; lists and a calendar that stay open until you choose.
 
 A local butler for Windows: a morning briefing, reminders, notes, news, phone calls, texts, files and apps, children's stories, music, sound effects and narration, a screen and voice recorder, streaming and music services, YouTube numbers, films, simulations and 3D objects. He floats on the desktop with no background; his page is http://127.0.0.1:4700.
 
@@ -47,6 +49,6 @@ These names belong to their owners.
 
 Jarvis is provided "as is", without warranty of any kind. You install and use it at your own risk. To the extent the law allows, the author is not responsible for anything that happens to your computer, files, accounts or data, or for any other loss that comes from installing or using it. Back up important files first.
 
-Version 1.0 was tested on the author's own Windows 11 PC and passed all of its automatic checks there. Other computers differ, so problems are still possible. The AI models, programs and websites Jarvis works with belong to their own makers and have their own terms.
+Version 1.1 was tested on the author's own Windows 11 PC and passed all of its automatic checks there. Other computers differ, so problems are still possible. The AI models, programs and websites Jarvis works with belong to their own makers and have their own terms.
 
 **Use Jarvis for Love and Peace.**

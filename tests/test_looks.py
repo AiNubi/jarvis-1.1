@@ -100,6 +100,46 @@ def types():
         eq(p.errors, [])
 
 
+def spoken():
+    """Ask for any page by voice, then just speak: he types there. Hands-free, and with one press of the microphone."""
+    w = World(lambda body: "NOTES: none\nA cloud, sir.")
+    with study._chrome()(1280, 800) as c:
+        p = c.page(w.url + "/?mute=1", "window.CHROME_EARS = true; window.webkitSpeechRecognition = window.SpeechRecognition = class { start() { window.__rec = this; this.onaudiostart?.(); } stop() { this.onend?.(); } }; navigator.mediaDevices && (navigator.mediaDevices.getUserMedia = async () => { throw new Error('none'); });")
+        p.until("!!(window.Typing && window.Skins && window.Icons3D)", 40)
+        p.js("window.__chat = []; const real = post; post = (u, b) => { if (u === '/chat') __chat.push(b.message); return real(u, b); }; window.heard = t => __rec.onresult({resultIndex: 0, results: [Object.assign([{transcript: t}], {isFinal: true})]}); 0")
+        def hear(t, wait=1.5):
+            p.js(f"heard({json.dumps(t)}); 0"), time.sleep(wait)
+        value = lambda: p.js("Typing.on ? document.activeElement.value : null")
+        pages = p.js("[...document.querySelectorAll('#menu button')].map(b => [b.textContent.trim(), b.dataset.page])")
+        p.js("Ears.start(true); 0"), p.until("Ears.on && Ears.free && !!window.__rec")
+        bad, typed = [], []
+        for name, page in pages:
+            hear(f"Open the {name} page." if page == 'youtube' else f"Open {name}.", 1.3)      # "open YouTube" is YouTube itself
+            try:
+                p.until(f"Menu.state.page === '{page}'", 6)
+            except Exception:
+                bad.append((name, "did not open", p.js("Menu.state.page"))); continue
+            time.sleep(.6)
+            if not p.js("[...document.querySelectorAll('#sheet textarea,#sheet input[type=text]')].some(b => b.getClientRects().length && !b.disabled && !b.readOnly)"):
+                continue
+            if not p.js("Typing.on"):
+                bad.append((name, "is not typing")); continue
+            before = value(); hear("Seven green whales.", 1.1); after = value()
+            typed.append(name) if after != before or "Number" in (p.js("Typing.box") or "") else bad.append((name, "typed nothing", after))
+        print("   types on:", ", ".join(typed)); eq(bad, []), eq(p.js("__chat"), [])
+        hear("Close it."), hear("Open YouTube."), p.until("!!Web.show"), hear("Seven whales."), eq(p.js("[__chat.length, Typing.on]"), [0, False]), hear("Open notes."), p.until("Menu.state.page === 'notes' && Typing.on")      # over a film
+        hear("Close it."), eq(p.js("[Menu.state.page, Typing.on, Ears.free]"), ["", False, True])
+        hear("Jarvis, can you open the story studio please?"), p.until("Menu.state.page === 'story' && Typing.on"), hear("A shy dragon learns to sing.", 1.1), eq(value(), "A shy dragon learns to sing.")
+        hear("Jarvis, type he is green.", 1.1), eq(value(), "A shy dragon learns to sing. he is green.")
+        hear("Jarvis, change green to blue.", 1.1), eq(value(), "A shy dragon learns to sing. he is blue.")
+        hear("Done.", 1.1), eq(p.js("[Typing.on, Ears.free, Menu.state.page]"), [False, True, "story"])
+        hear("Close the page."), hear("Open story studio and type a lost whale."), p.until("Typing.on"), eq(value().lower().rstrip("."), "a lost whale")
+        hear("Close it."), p.js("Ears.stop(); Ears.start(false); 0"), p.until("Ears.on && !Ears.free")      # one press of the microphone
+        hear("Open the story studio."), p.until("Menu.state.page === 'story' && Typing.on && Ears.on"), hear("A small robot.", 1.1), eq(value(), "A small robot.")
+        hear("The dog will open the door.", 1.1), eq(value(), "A small robot. The dog will open the door."), eq(p.js("[Typing.on, Menu.state.page]"), [True, "story"])      # a story, not an order
+        eq(p.js("__chat"), []), eq(p.errors, [])
+
+
 def edits():
     """He changes and erases what stands in the box when you ask, by voice and typed; undo brings it back; other words are still written down."""
     w = World(lambda body: "The kind whale sings at night." if "You edit a text" in json.dumps(body["system"]) else "NOTES: none\nA cloud, sir.")
@@ -186,6 +226,7 @@ def check_in(seen):
 if __name__ == "__main__":
     check("INTERFACES nine to change into by hand or voice, each keeps every page, stays on the screen and is remembered; the displays show real numbers", interfaces)
     check("TYPING every box on the menu pages can be spoken into; orders stay orders; passwords are left alone", types)
+    check("SPOKEN every menu page opens when asked, and then you just speak and he types", spoken)
     check("EDITS he changes, erases and undoes what stands in a box when asked, and still writes down everything else", edits)
     check("LONG ten thousand letters fit into every large box and arrive whole", long)
     done()

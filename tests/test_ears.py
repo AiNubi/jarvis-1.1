@@ -110,9 +110,34 @@ def typing():
         eq((p.js("__asked"), p.js("document.querySelector('#sheet textarea').value").lower().strip(".")), ([], got))
 
 
+def asked_aloud():
+    """Hands-free: "open the story studio", then the story itself. Nothing is pressed."""
+    quiet = lambda s: np.zeros(int(16000 * s))
+    x = np.concatenate([quiet(8), speech("Jarvis, open the story studio."), quiet(4), speech("A lighthouse who helps a lost whale.", "bf_emma"), quiet(60)])
+    path = os.path.join(tempfile.mkdtemp(prefix="jarvis-test-"), "mic.wav")
+    with wave.open(path, "wb") as f:
+        f.setnchannels(1), f.setsampwidth(2), f.setframerate(16000), f.writeframes((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())
+    real = cdp.subprocess.Popen
+    more = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", f"--use-file-for-fake-audio-capture={path}%noloop", "--autoplay-policy=no-user-gesture-required", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]
+    cdp.subprocess.Popen = lambda a, *k, **o: real([*a[:-1], *more, a[-1]], *k, **o)
+    try:
+        c = cdp.Chrome()
+    finally:
+        cdp.subprocess.Popen = real
+    with c:
+        p = c.page(w.url + "/", SPEECH_STUB)
+        p.until("!!(window.Menu && window.Typing && window.Hologram)", 40)
+        p.click(640, 300), p.js("Ears.start(true); 0")
+        p.until("Menu.state.page === 'story' && Typing.on", 40)
+        p.until("document.querySelector('#sheet textarea').value.length > 20", 30)
+        got = p.js("document.querySelector('#sheet textarea').value").lower()
+        assert "lighthouse who helps a lost whale" in got and "story studio" not in got, got
+
+
 check("EARS drops film subtitles and stutters", tidy)
 if HAVE:
     check("EARS turns speech into text on this PC, and noise into nothing", server)
     check("EARS hears a question and an order through the page, with no internet and without Google", page)
     check("EARS writes what you say into a box on a menu page", typing)
+    check("EARS opens a page when asked aloud, and types what is said next", asked_aloud)
 done()

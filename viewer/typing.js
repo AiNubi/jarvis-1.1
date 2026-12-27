@@ -71,20 +71,39 @@ function begin(b) {
 function end() { if (!box) return; box = null; const stop = mine && Ears.on && !Ears.free; mine = false; if (stop) Ears.stop(); paint(); idle(); }
 function send(b) { const f = b.form; end(); if (f) f.requestSubmit(); else (b.closest('.line')?.querySelector('button:not(.dictate)') || sheet.querySelector('.go'))?.click(); }
 
-const PLEASE = '^\\W*(?:(?:ok|okay|now|please|jarvis|can you|could you|would you)[\\s,]+)*', AFTER = '(?:[\\s,]+(?:please|now|jarvis|sir))*\\W*$', R = s => new RegExp(PLEASE + '(?:' + s + ')' + AFTER, 'i');
+const PLEASE = '^\\W*(?:(?:hey|ok|okay|now|so|and|then|just|please|jarvis|can you|could you|would you|will you|i (?:want|need|would like|\'d like) you to|i\'d like you to|go ahead and)[\\s,]+)*', AFTER = '(?:[\\s,]+(?:please|now|jarvis|sir))*\\W*$', R = s => new RegExp(PLEASE + '(?:' + s + ')' + AFTER, 'i');
 const DONE = R("done|i(?:'m| am) (?:done|finished)|that(?:'s| is) (?:all|it)|(?:stop|finish|end) (?:typing|writing|dictation|dictating)"), LINE = R('new (?:line|paragraph)|next line'), UNDO = R('(?:delete|scratch|undo|remove|erase) (?:that|it|the last (?:part|one))'), CLEAR = R('(?:clear|empty|delete|erase) (?:it all|everything|all of it|(?:the |this )?(?:box|field|text))'), SEND = R('(?:send|submit) (?:it|this|that)|press (?:the button|enter|go)|go ahead');
+// "type ...", "write down ...": the order itself is never written
+const TYPE = new RegExp(PLEASE + '(?:type(?: (?:in|this|that|down|out|the following|for me|in the box|in here|here))*|write (?:down|this|that|in the box|the following)|put in|enter)(?:[\\s:,]+|$)', 'i');
 // what was heard while he types; false: it was not for the box
 function hear(text) {
+  text = text.trim();
   if (!box) return false; if (!box.isConnected || !box.getClientRects().length) { end(); return false; }
   if (DONE.test(text)) { end(); return true; }
   if (UNDO.test(text)) { undo(); paint(); return true; }
   if (CLEAR.test(text)) { change(box, ''); paint(); return true; }
   if (SEND.test(text)) { send(box); return true; }
   if (LINE.test(text)) { if (box.matches('textarea')) { before.push([box, box.value]); set(box, box.value + '\n'); } paint(); return true; }
-  if (NAME.test(text) && text.replace(NAME, '').trim()) { end(); return false; }      // "Jarvis, ..." is an order, not something to write
-  if (edit(box, text)) { paint(); return true; }
+  const called = NAME.test(text), said = called ? text.replace(NAME, '').trim() : text; if (!said) return true;
+  if (window.Hud?.asked(said) || window.Hud?.closes(said)) { end(); return false; }      // another page, or away with this one
+  const key = window.Hud?.button(said); if (key) { end(); ask('press ' + key); return true; }      // "Write the script": the button of that name
+  if (/^\W*(?:press|click|tap|tick|untick) /i.test(said)) { end(); return false; }
+  if (TYPE.test(said)) { const more = said.replace(TYPE, ''); if (more) put(box, more); paint(); return true; }
+  if (edit(box, said)) { paint(); return true; }
+  if (called) { end(); return false; }                              // "Jarvis, ..." is an order, not something to write
   put(box, text); paint(); return true;
 }
+
+// You SAID which page to open: he goes to its box and waits for your words there. Said hands-free or with one press of the microphone.
+async function follow(page) {
+  for (let i = 0; i < 25; i++) {
+    if (Menu.state.page !== page) { if (i > 5) return; } else if (boxes().length) { begin(first()); if (box) show(`I am typing, sir. Just speak. Say \u201cdone\u201d when you are finished.`); return; }
+    await new Promise(f => setTimeout(f, 100));
+  }
+}
+const hands = () => Ears.on && Ears.free;
+$('#menu').addEventListener('click', e => { const b = e.target.closest('[data-page]'); if (b && e.isTrusted && hands()) follow(b.dataset.page); });      // hands-free is on and you pressed the page yourself: the same
+sheet.addEventListener('pointerdown', e => { if (hands() && e.target.matches(BOX)) begin(e.target); });
 
 // a microphone in the corner of every box, also of those that appear later
 function dress() {
@@ -105,13 +124,17 @@ const find = name => { const n = name.toLowerCase().replace(/[^a-z0-9 ]/g, '').t
 const first = () => { const all = boxes(), now = document.activeElement; return all.includes(now) ? now : all.find(b => !b.value) || all[0]; };
 const own = (name, pattern, handler) => { route(name, pattern, handler); ROUTES.splice(1, 0, ROUTES.pop()); };      // before "take over", which types in other programs
 own('type here', new RegExp(PLEASE + '(?:type|write|put|enter)(?: in)?[\\s:,]+(.+?)[.!?]?$', 'is'), async m => {
-  if (!boxes().length) return false; let text = m[1], b = null; const into = /^(.*\S)\s+(?:in|into|on) (?:the |my )?(.+?) (?:box|field|line)[.!]?$/is.exec(text);
+  if (!boxes().length) return false; const heard = performance.now() - Ears.spoke < 1500; let text = m[1], b = null; const into = /^(.*\S)\s+(?:in|into|on) (?:the |my )?(.+?) (?:box|field|line)[.!]?$/is.exec(text);
   if (into) { b = find(into[2]); if (!b) { await tell(`I see no ${into[2]} box on this page, sir.`); return; } text = into[1]; }
-  else if (!/^\W*(?:(?:ok|okay|now|please|jarvis|can you|could you|would you)[\s,]+)*type\b/i.test(m[0])) return false;      // "write a story" stays an order
-  put(b || first(), text.replace(/^["\u201c]|["\u201d]$/g, '')); show('Typed, sir.');
+  else if (TYPE.test(m[0])) text = m[0].replace(TYPE, ''); else return false;      // "write a story" stays an order
+  b ||= first(); if (text) put(b, text.replace(/^["\u201c]|["\u201d]$/g, '')); if (heard) begin(b); else show('Typed, sir.');      // you may go on speaking
+});
+own('open and type', new RegExp(PLEASE + '((?:open|show|go|take|bring|pull|start|switch)\\b.+?)[\\s,]+(?:and then|and|then)[\\s,]+(?:type|write|put in|enter)\\b(?: (?:in|down))?[\\s:,]*(.*)$', 'is'), async m => {      // "open the story studio and type a shy dragon"
+  const page = window.Hud?.asked(m[1]); if (!page || $('#stages').firstElementChild) return false; const heard = performance.now() - Ears.spoke < 1500; cut(); await Menu.open(page);
+  for (let i = 0; i < 25 && !boxes().length; i++) await new Promise(f => setTimeout(f, 100)); const b = boxes().length && first(); if (!b) return; if (m[2].trim()) put(b, m[2]); if (heard) begin(b);
 });
 own('dictate', R('(?:start |begin |take )?(?:typing|dictation)(?: for me)?|type (?:for me|what i say|this for me)|let me dictate'), async () => { if (!boxes().length) return false; begin(first()); });
 own('type undo', UNDO, () => undo() ? undefined : false);
 own('type edit', /^(?=[\s\S]{4,600}$)\W*(?:(?:ok|okay|now|please|jarvis|can you|could you|would you)[\s,]+)*(?:undo\b|redo|go back|bring (?:it|that) back|read (?:it|that|this|the (?:box|text))\b|what (?:did you (?:write|type)|does it say)|(?:delete|erase|remove|scratch|take (?:out|away)|change|replace|correct|swap|put|add|insert|write|type|capitali[sz]e|fix|check|improve|translate|rewrite|reword|rephrase|shorten|simplify|expand|edit) \S|(?:make|turn) (?:it|this|that|the text|my text) )/i, (m, text) => { if (Ears.on && box) return false; const b = first(); return b && b.value && edit(b, text) ? undefined : false; });      // the same orders, typed below or spoken hands-free, while the box has words
-window.Typing = {begin, end, hear, put, edit, get on() { return !!box; }, get box() { return box && nameOf(box); }};
+window.Typing = {follow, begin, end, hear, put, edit, get on() { return !!box; }, get box() { return box && nameOf(box); }};
 })();

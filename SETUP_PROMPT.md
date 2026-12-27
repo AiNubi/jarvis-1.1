@@ -1,4 +1,4 @@
-# Set up Jarvis 1.0 on a new PC
+# Set up Jarvis 1.1 on a new PC
 
 ## What Jarvis can do
 
@@ -16,7 +16,7 @@ Jarvis is a personal assistant that floats on the Windows desktop as a moving ho
 | Holograms | Eight to choose from, each with a live sample: Voice core, Reactor, Mind, World, Hypercube, Black hole, DNA and Eye. | "Show me the holograms", "next hologram", "switch to the black hole" |
 | Hide the menu | The menu, or every button, can be hidden and brought back. F2 and Shift+F2 do the same. | "Hide the menu", "hide everything", "show everything" |
 | Sound studio | Music, songs, sound effects and narration in eight voices. | "Make music for a bedtime story" |
-| Typing for you | On every page with a box to type in: press its small microphone and talk, and he writes your words there. | "Type a shy dragon", "type Ana in the name box", "new line", "delete that", "send it", "done" |
+| Typing for you | On every page with a box to type in: ask for the page ("open the story studio"), then just speak, and he writes your words there. Or press the small microphone in the box. | "Type a shy dragon", "type Ana in the name box", "new line", "delete that", "send it", "done" |
 | Changing what he typed | Erases, replaces, adds, undoes and rewrites the words in the box when you ask. | "Delete the last word", "change dragon to whale", "add blue after shy", "undo", "fix the spelling", "make it shorter" |
 | Recorder | Records the screen, your voice, or both. | "Record my voice" |
 | Make a film | Short films from a description, or in the style of a video link you paste. | "Make a cinematic film of a lighthouse in a storm" |
@@ -41,7 +41,7 @@ Jarvis is a personal assistant that floats on the Windows desktop as a moving ho
 
 Jarvis is provided "as is", without warranty of any kind. You install and use it at your own risk. To the extent the law allows, the author is not responsible for anything that happens to your computer, files, accounts or data, or for any other loss that comes from installing or using it. Back up important files first.
 
-Version 1.0 was tested on the author's own Windows 11 PC and passed all of its automatic checks there. Other computers differ, so problems are still possible. The AI models, programs and websites Jarvis works with belong to their own makers and have their own terms.
+Version 1.1 was tested on the author's own Windows 11 PC and passed all of its automatic checks there. Other computers differ, so problems are still possible. The AI models, programs and websites Jarvis works with belong to their own makers and have their own terms.
 
 ## How to use this document
 
@@ -96,7 +96,7 @@ Open a new PowerShell afterwards so that the new programs are found. `py -3.12 -
 
 ```powershell
 cd "$HOME\Downloads"
-git clone https://github.com/AiNubi/jarvis.git my-jarvis
+git clone https://github.com/AiNubi/jarvis-1.1.git my-jarvis
 cd my-jarvis
 python -m pip install pillow
 if (-not (Test-Path config.json)) { Copy-Item config.example.json config.json }
@@ -171,7 +171,7 @@ $link.Save()
 
 1. `python preflight.py --offline` runs the tests with pretend services. It costs nothing and does not touch the mouse. Checks for parts I did not choose may fail; name those, and look into any other failure.
 2. Double-click the Jarvis icon, or run `python start_jarvis.pyw`. Jarvis should float on the desktop.
-3. `Invoke-RestMethod http://127.0.0.1:4700/update/state` must show a version that starts with 1.0.
+3. `Invoke-RestMethod http://127.0.0.1:4700/update/state` must show a version that starts with 1.1.
 4. Ask me to say or type "check everything" to him. Go through whatever he reports.
 
 ## Step 8: tell me what is left for me
