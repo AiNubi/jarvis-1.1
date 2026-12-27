@@ -173,7 +173,7 @@ def _box(cx, cy, whole):
 def loose():
     """Maximised by Windows, or his title bar came back."""
     w = find()
-    if not w or U.IsIconic(w):
+    if not w or memory().get("film") or U.IsIconic(w):
         return False
     sharp()
     return bool(U.IsZoomed(w)) or not trimmed(w)
@@ -183,6 +183,11 @@ def place(again=False):
     w = find()
     if not w:
         return False
+    if memory().get("film"):                                         # a video fills the screen: nothing is cut away until it is over
+        sharp()
+        U.SetWindowRgn(w, None, True)
+        U.SetWindowPos(w, TOP, 0, 0, *screen(), QUIET)
+        return True
     if U.IsZoomed(w):
         U.ShowWindow(w, RESTORE)
     full = stretched()
@@ -288,6 +293,7 @@ def start():
     if not exe:
         return False
     allow_microphone()
+    memory(film=False)
     x, y, cx, cy = spot()
     side, top = edge()
     subprocess.Popen([str(exe), f"--app={PAGE}", f"--user-data-dir={PROFILE}", f"--window-position={x - side},{y - top}", f"--window-size={cx + 2 * side},{cy + top + side}", "--no-first-run", "--no-default-browser-check",
@@ -319,7 +325,7 @@ class Window:
                 got = [round(float(body["side"])), round(float(body["top"]))]
             except (KeyError, TypeError, ValueError):
                 return {"ok": True}
-            if 0 <= got[0] <= 60 and 0 <= got[1] <= 200 and list(edge()) != got and find():
+            if 0 <= got[0] <= 60 and 0 <= got[1] <= 200 and list(edge()) != got and not memory().get("film") and find():
                 memory(edge=got)
                 place()
             return {"ok": True}
@@ -343,6 +349,12 @@ class Window:
             except (KeyError, TypeError, ValueError, OSError):
                 return {"ok": False}
             return {"ok": True}
+        if path == "film":
+            on = bool(body.get("on"))
+            if on == bool(memory().get("film")):
+                return {"ok": True}
+            memory(film=on)
+            return {"ok": place(True)}
         if path in ("move", "size"):
             return {"ok": carry(path == "size")}
         if path == "night":

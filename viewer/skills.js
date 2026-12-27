@@ -225,7 +225,7 @@ if (!MUTED) { setTimeout(glance, 3000); setInterval(glance, 30000); }
 const Desk = window.Desk = {
   on: false, night: false, whole: false, sent: null, spot: null, last: '', idle: true,
   look() {
-    const z = devicePixelRatio, all = !Desk.on || Desk.whole || $('#stages').firstElementChild, seen = e => { const r = e.getBoundingClientRect(); return r.width > 3 && r.height > 3 && getComputedStyle(e).visibility !== 'hidden' ? r : null; };
+    const z = devicePixelRatio, all = !Desk.on || Desk.whole || document.fullscreenElement || $('#stages').firstElementChild, seen = e => { const r = e.getBoundingClientRect(); return r.width > 3 && r.height > 3 && getComputedStyle(e).visibility !== 'hidden' ? r : null; };
     document.body.classList.toggle('bare', !all);
     const parts = all || Desk.night ? [] : [...document.querySelectorAll('#top,#menu,#menu-open,#reveal,#frame button,#sheet,#panel,#drive,#answer,#status,#bar,#grip,#stale,#rec')].map(e => [seen(e), Math.min(28, parseFloat(getComputedStyle(e).borderTopLeftRadius) * 2 || 0)]).filter(p => p[0]);
     const now = JSON.stringify(parts.map(([r, c]) => [r.left * z, r.top * z, r.width * z, r.height * z, c * z].map(Math.round)));
@@ -252,7 +252,9 @@ if (APP) {
   document.body.append(el('div', {id: 'frame'}, full, mini, x, night), grip); get('/window/state').then(r => { sized(r); dark(r); });
   const drag = path => e => { if (e.button === 0 && !full.textContent.startsWith('Small')) { e.preventDefault(); post(path); } };
   grip.addEventListener('mousedown', drag('/window/size')); $('#top').addEventListener('mousedown', e => { if (!e.target.closest('button,a,input')) drag('/window/move')(e); });
-  setInterval(Desk.look, 120); new MutationObserver(Desk.look).observe($('#sheet'), {attributes: true}); const here = () => { const z = devicePixelRatio, side = (outerWidth - innerWidth) / 2; return post('/window/here', document.hidden || side < 0 ? {} : {side: side * z, top: (outerHeight - innerHeight - side) * z}); }; here(); setInterval(here, 5000);
+  setInterval(Desk.look, 120); new MutationObserver(Desk.look).observe($('#sheet'), {attributes: true});   post('/window/film', {on: false});                                  // a page that was loaded again is no longer showing a video at full size
+  document.addEventListener('fullscreenchange', async () => { await post('/window/film', {on: !!document.fullscreenElement}); Desk.last = ''; Desk.look(); });      // a video at full size is shown whole
+  const here = () => { if (document.fullscreenElement) return; const z = devicePixelRatio, side = (outerWidth - innerWidth) / 2; return post('/window/here', document.hidden || side < 0 ? {} : {side: side * z, top: (outerHeight - innerHeight - side) * z}); }; here(); setInterval(here, 5000);
 } else if (!MUTED) setInterval(async () => {                         // an old browser tab falls silent while his own window is open
   const s = await get('/window/state'), away = !!s?.open; if (away === Mouth.away) return;
   if (away) { Ears.stop(); cut(); } Mouth.away = away; show(away ? 'I am in my own window now, sir. You can close this tab.' : '');

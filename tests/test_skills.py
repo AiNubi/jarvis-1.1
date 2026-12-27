@@ -431,6 +431,10 @@ def main():
             eq(rec.ran(), held)                                      # the clock stands still while he is paused
             assert not post("/record/hold", {"on": False})["paused"] and rec.ran() >= held
             assert not post("/record/beat", {"id": r["id"]})["stop"] and post("/record/halt")["ok"] and post("/record/beat", {"id": r["id"]})["stop"]
+            post("/window/film", {"on": True})
+            assert recorder.window.memory()["film"] and not recorder.window.loose()                         # a video at full size is left whole
+            post("/window/film", {"on": False})
+            assert not recorder.window.memory()["film"]
             assert not (recorder.window.PROFILE / "recording.json").exists()                                 # only his own window asks for the bar
             eq(w.get("/record/state")["recordings"], [])
             assert post("/record/end", {"id": r["id"], "secs": 2.4})["ok"] and not w.srv.modules["/update/"].busy()

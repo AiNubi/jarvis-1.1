@@ -134,7 +134,7 @@ button:focus-visible,summary:focus-visible,a:focus-visible,.bare #frame button:h
 #sheet button.neon.hot{--c:#ff4a1c;--w:#ffe3d6}#sheet button.neon[hidden]{display:none}
 #sheet .tube svg{display:block;width:118px;height:118px;overflow:visible;fill:none;stroke-linejoin:round;stroke-linecap:round}
 #sheet .tube .gas{stroke:var(--c);stroke-width:4.6;filter:drop-shadow(0 0 3px var(--c)) drop-shadow(0 0 9px var(--c))}#sheet .tube .core{stroke:var(--w);stroke-width:1.5}
-#sheet button.neon:hover{filter:brightness(1.25) saturate(1.15);transform:scale(1.04)}#sheet button.neon:active{transform:scale(.97)}#sheet button.neon:focus-visible{outline:2px solid var(--w);outline-offset:2px;border-radius:14px}#sheet button.neon:disabled{opacity:.4;cursor:default;transform:none}
+#sheet button.neon,#sheet button.neon:hover,#sheet button.neon:focus-visible{background:none!important}#sheet button.neon:hover{filter:brightness(1.25) saturate(1.15);transform:scale(1.04)}#sheet button.neon:active{transform:scale(.97)}#sheet button.neon:focus-visible{outline:2px solid var(--w);outline-offset:2px;border-radius:14px}#sheet button.neon:disabled{opacity:.4;cursor:default;transform:none}
 #sheet button.neon[data-tube=dot] .sign{animation:rec-pulse 1.8s ease-in-out infinite}
 #sheet .rec-row{grid-template-columns:1fr 1fr}
 @keyframes rec-pulse{50%{opacity:.4}}
