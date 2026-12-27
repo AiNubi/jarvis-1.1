@@ -1,0 +1,168 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>simulation</title>
+<style>html,body{margin:0;height:100%;background:#05070a;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@__THREE__/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@__THREE__/examples/jsm/"}}</script>
+<script>
+(() => {
+  // THE BRIDGE. Everything in here runs before the simulation; the page outside is reached only by postMessage.
+  const HOST = location.origin, FIRST_LINE = __FIRST_LINE__, page = window.parent;
+  const send = m => page.postMessage(Object.assign({type: 'jarvis-sim'}, m), HOST);
+  const controls = new Map(), actions = new Map(), readouts = [];
+  let queued = false, readySent = false, errors = 0;
+  const announce = () => {
+    if (queued) return; queued = true;
+    queueMicrotask(() => { queued = false; send({ev: 'controls', controls: describe()}); });
+  };
+  const describe = () => [
+    ...[...controls.values()].map(c => ({...c.spec, value: c.value})),
+    ...[...actions.entries()].map(([name, a]) => ({name, kind: 'action', label: a.label}))];
+  const clean = (kind, v, s) => {
+    if (kind === 'slider') { v = Number(v); return Number.isFinite(v) ? Math.min(s.max, Math.max(s.min, v)) : undefined; }
+    if (kind === 'toggle') return typeof v === 'boolean' ? v : v === 'true' ? true : v === 'false' ? false : undefined;
+    return s.options.find(o => String(o) === String(v));
+  };
+  const register = (kind, name, spec) => {
+    const c = {spec: {name: String(name), kind, ...spec}, value: spec.value, fns: []};
+    const first = clean(kind, spec.value, c.spec);
+    c.value = first === undefined ? (kind === 'slider' ? spec.min : kind === 'toggle' ? false : spec.options[0]) : first;
+    controls.set(String(name), c); announce();
+    return {
+      get value() { return c.value; },
+      set value(v) { assign(c, v); announce(); },
+      onChange(fn) { c.fns.push(fn); return this; }
+    };
+  };
+  const assign = (c, v) => {
+    v = clean(c.spec.kind, v, c.spec);
+    if (v === undefined || v === c.value) return;
+    c.value = v;
+    for (const fn of c.fns) { try { fn(v); } catch (e) { report(e.message, lineOf(e)); } }
+  };
+  const lineOf = e => { const m = /:(\d+):\d+\)?\s*$/m.exec((e && e.stack) || ''); return m ? +m[1] - FIRST_LINE + 1 : null; };
+  const report = (message, line) => {
+    if (errors++ > 4) return;
+    send({ev: 'error', message: String(message).slice(0, 1500), line: line > 0 ? line : null});
+  };
+  window.SIM = {
+    slider: (n, o) => register('slider', n, {label: String(o.label ?? n), min: +o.min, max: +o.max, value: +o.value,
+      step: +(o.step || (o.max - o.min) / 100), unit: String(o.unit ?? '')}),
+    toggle: (n, o) => register('toggle', n, {label: String(o.label ?? n), value: !!o.value}),
+    choice: (n, o) => register('choice', n, {label: String(o.label ?? n), options: [...o.options], value: o.value ?? o.options[0]}),
+    action: (n, o, fn) => { actions.set(String(n), {label: String(o.label ?? n), fn}); announce(); },
+    readout: (label, fn) => { readouts.push([String(label), fn]); },
+    caption: t => send({ev: 'caption', text: String(t).slice(0, 300)}),
+    ready: () => { if (!readySent) { readySent = true; announce(); send({ev: 'ready'}); } },
+    paused: false, view: {x: 0, y: 0}
+  };
+  setInterval(() => {
+    if (!readouts.length) return;
+    send({ev: 'readouts', readouts: readouts.map(([label, fn]) => {
+      try { const v = fn(); return {label, value: typeof v === 'number' ? (Number.isFinite(v) ? +v.toPrecision(4) : '-') : String(v).slice(0, 60)}; }
+      catch (e) { return {label, value: '-'}; } })});
+  }, 250);
+
+  addEventListener('error', e => {
+    if (e.target && e.target !== window) return report('A script could not be imported.', null);
+    report(e.message, e.lineno ? e.lineno - FIRST_LINE + 1 : null);
+  }, true);
+  addEventListener('unhandledrejection', e => report(e.reason && e.reason.message || e.reason, lineOf(e.reason)));
+  const oldError = console.error;                       // three.js reports a broken shader through here
+  console.error = (...a) => { oldError(...a); const t = a.map(String).join(' '); if (/shader|webglprogram|program info/i.test(t)) report(t, null); };
+  for (const GL of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
+    if (!GL) continue;
+    const compile = GL.prototype.compileShader;
+    GL.prototype.compileShader = function (s) {
+      compile.call(this, s);
+      if (!this.getShaderParameter(s, this.COMPILE_STATUS) && !this.isContextLost()) report('Shader did not compile: ' + this.getShaderInfoLog(s), null);
+    };
+  }
+  const getContext = HTMLCanvasElement.prototype.getContext;   // so the shelf can take a picture
+  HTMLCanvasElement.prototype.getContext = function (kind, o) {
+    return getContext.call(this, kind, /^webgl/.test(kind) ? {...(o || {}), preserveDrawingBuffer: true} : o);
+  };
+
+  // SLIDE THE PICTURE: right drag (or shift and left drag) moves the lens, in every simulation.
+  const slide = {x: 0, y: 0}; let drag = null, lastTap = 0;
+  const moved = window.__slideListeners = [];
+  const setSlide = (x, y) => {
+    const mx = innerWidth * .85, my = innerHeight * .85;
+    slide.x = Math.max(-mx, Math.min(mx, x)); slide.y = Math.max(-my, Math.min(my, y));
+    SIM.view = {x: 2 * slide.x / innerWidth, y: -2 * slide.y / innerHeight};
+    moved.forEach(f => f());
+    send({ev: 'view', x: SIM.view.x, y: SIM.view.y});
+  };
+  window.__slide = slide;
+  const mine = e => e.button === 2 || (e.button === 0 && e.shiftKey);
+  addEventListener('pointerdown', e => {
+    if (!mine(e)) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    if (e.button === 2) {
+      const now = e.timeStamp;
+      if (now - lastTap < 450) { lastTap = 0; drag = null; return setSlide(0, 0); }
+      lastTap = now;
+    }
+    drag = {id: e.pointerId, x: e.clientX - slide.x, y: e.clientY - slide.y};
+  }, true);
+  addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    e.stopImmediatePropagation(); setSlide(e.clientX - drag.x, e.clientY - drag.y);
+  }, true);
+  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => {
+    if (!drag || e.pointerId !== drag.id) return; e.stopImmediatePropagation(); drag = null;
+  }, true);
+  addEventListener('mousedown', e => { if (mine(e)) e.stopImmediatePropagation(); }, true);
+  addEventListener('contextmenu', e => { e.preventDefault(); e.stopImmediatePropagation(); }, true);
+  addEventListener('resize', () => setSlide(slide.x, slide.y));
+
+  addEventListener('message', e => {
+    if (e.source !== page || e.origin !== HOST || !e.data || e.data.type !== 'jarvis-sim-cmd') return;
+    e.stopImmediatePropagation();
+    const m = e.data;
+    if (m.cmd === 'set') {
+      for (const [n, v] of Object.entries(m.values || {})) if (controls.has(n)) assign(controls.get(n), v);
+      announce();
+    } else if (m.cmd === 'press') {
+      const a = actions.get(String(m.action));
+      if (a) try { a.fn(); } catch (err) { report(err.message, lineOf(err)); }
+    } else if (m.cmd === 'pause') { SIM.paused = !!m.on; send({ev: 'paused', on: SIM.paused}); }
+    else if (m.cmd === 'view') setSlide((+m.x || 0) * innerWidth / 2, -(+m.y || 0) * innerHeight / 2);
+    else if (m.cmd === 'thumb') requestAnimationFrame(() => {
+      const all = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height), c = all[0];
+      if (!c || !c.width) return;
+      const t = document.createElement('canvas'); t.width = 640; t.height = 360;
+      const g = t.getContext('2d'), s = Math.max(640 / c.width, 360 / c.height);
+      g.fillStyle = '#05070a'; g.fillRect(0, 0, 640, 360);
+      g.drawImage(c, (640 - c.width * s) / 2, (360 - c.height * s) / 2, c.width * s, c.height * s);
+      send({ev: 'thumb', data: t.toDataURL('image/jpeg', .82)});
+    });
+  });
+})();
+</script>
+<script type="module">
+import * as THREE from 'three';
+// A lens shift: any camera shaped like the window gets a view offset equal to the slide.
+const cams = new Set(), slide = window.__slide;
+const fits = c => {
+  const w = innerWidth / innerHeight;
+  if (c.isPerspectiveCamera) return Math.abs(c.aspect - w) < .01 * w;
+  if (c.left === -1 && c.right === 1 && c.top === 1 && c.bottom === -1) return false;   // a post-processing quad
+  return Math.abs((c.right - c.left) / (c.top - c.bottom) - w) < .01 * w;
+};
+for (const C of [THREE.PerspectiveCamera, THREE.OrthographicCamera]) {
+  const update = C.prototype.updateProjectionMatrix;
+  C.prototype.updateProjectionMatrix = function () {
+    if (fits(this)) {
+      if (!this.__held) { this.__held = true; cams.add(new WeakRef(this)); }
+      const w = innerWidth, h = innerHeight;
+      this.view = slide.x || slide.y ? {enabled: true, fullWidth: w, fullHeight: h, offsetX: -slide.x, offsetY: -slide.y, width: w, height: h} : null;
+    }
+    update.call(this);
+  };
+}
+window.__slideListeners.push(() => { for (const r of cams) { const c = r.deref(); c ? c.updateProjectionMatrix() : cams.delete(r); } });
+</script>
+</head><body>
+<script type="module">
+__CODE__
+</script>
+</body></html>

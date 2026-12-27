@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="jarvis.css">
+<script type="importmap">{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="galaxy"></div>
+
+<header id="top">
+  <div class="brand">JARVIS</div>
+  <div id="count"></div>
+  <div id="chip" class="chip" hidden title="The model that really answered"></div>
+</header>
+
+<aside id="panel" hidden>
+  <button class="x" id="panel-x" aria-label="Close note">&times;</button>
+  <div id="panel-group"></div><h2 id="panel-title"></h2><p id="panel-text"></p>
+  <div id="panel-links"></div>
+</aside>
+
+<nav id="menu" aria-label="Menu"></nav>
+<section id="sheet" aria-label="Menu page" hidden></section>
+<button id="menu-open" type="button" aria-controls="menu" title="Show or hide the menu (F2)">Menu</button>
+<button id="reveal" type="button" title="Bring the menu and buttons back (Escape)" hidden><i></i>Show controls</button>
+
+<div id="hologram" aria-hidden="true" hidden></div>
+<div id="stages"></div>
+<div id="drive" class="card" hidden>
+  <div class="row"><b id="drive-model"></b><span id="drive-time"></span></div>
+  <ol id="drive-log"></ol><button id="drive-stop">Stop</button>
+</div>
+
+<footer id="dock">
+  <div id="answer" role="status" aria-live="polite"></div>
+  <div id="status"><i></i><span>ready</span></div>
+  <form id="bar" autocomplete="off">
+    <button type="button" id="mic" title="Click, then speak one sentence" aria-label="Speak one sentence">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <input id="say" placeholder="Type here, or click the microphone and speak" aria-label="Ask Jarvis">
+    <button type="button" id="wake" aria-pressed="false" title="Hands-free: just speak, no name needed. He answers everything he hears until you turn it off">Hands-free</button>
+    <button id="send">Ask</button>
+    <button type="button" id="clean" title="Hide the menu and every button, and leave only the hologram (Shift+F2)">Hide all</button>
+  </form>
+</footer>
+
+<script src="graph-data.js"></script>
+<script src="voice.js"></script>
+<script type="module" src="galaxy.js"></script>
+<script type="module" src="hologram.js"></script>
+<script src="lab.js"></script>
+<script type="module" src="bench.js"></script>
+<script src="takeover.js"></script>
+<script src="ask.js"></script>
+<script src="menu.js"></script>
+<script src="hud.js"></script>
+<script src="skills.js"></script>
+<script type="module" src="icons3d.js"></script>
+</body>
+</html>

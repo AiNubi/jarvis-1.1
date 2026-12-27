@@ -1,0 +1,45 @@
+# Jarvis 1.0
+
+In 1.0: a menu you can hide, eight holograms to choose from, a calm British voice made on your own PC; lists and a calendar that stay open until you choose.
+
+A local butler for Windows: a morning briefing, reminders, notes, news, phone calls, texts, files and apps, children's stories, music, sound effects and narration, a screen and voice recorder, streaming and music services, YouTube numbers, films, simulations and 3D objects. He floats on the desktop with no background; his page is http://127.0.0.1:4700.
+
+## Credit
+
+I did not create this Jarvis from scratch. I started by following the channel **Zubair Trabzada | AI Workshop**. I do not take credit for his work. I follow him and learn from him.
+
+## How to use him
+
+- Start: `python start_jarvis.pyw` (or the desktop icon). It needs Python 3.12, Chrome and Ollama.
+- Every feature, with what to say: the table at the top of `SETUP_PROMPT.md`.
+- A new PC: paste the second half of `SETUP_PROMPT.md` into any AI agent that can run commands there, and it does the rest with you.
+- By hand: copy `config.example.json` to `config.json`, set your folders and keys, and make a `notes` folder with one folder of `.md` files per subject.
+- Upgrade: Menu, Settings, "Check for upgrades".
+- Test: `python preflight.py`
+- Films: `python setup_ltx.py` says what is missing. Sounds: `python setup_sound.py` does the same, and `--yes` fetches it.
+
+`config.json`, `settings.json`, `contacts.json`, `reminders.json`, `trip.json`, `notes/`, `forgotten/` and the model files are never uploaded.
+
+## Tools and platforms
+
+| What | Used for |
+|---|---|
+| VideoExpress, Artistly and CloneVoice, by Paul Ponna | Videos, pictures and voices. Jarvis opens them in his Web studio; each needs your own account. |
+| SimpliGen | A video studio on the PC. Jarvis opens it, and can use its MiniMax H3 and Wan 2.2 model files. |
+| LTX 2.5 | Jarvis's own films, free, on this PC |
+| MiniMax H3 | Films, on this PC or online (online is paid, with your own key) |
+| Wan 2.2 | Silent films, on this PC |
+| Higgsfield | Films online (paid, with your own key) |
+| ComfyUI | Runs the film and music models |
+| Gemma 4 in Ollama | Jarvis's brain, on this PC |
+| Claude | Wrote the code with me; can also be his brain, with your own key |
+| Kokoro, ACE-Step 1.5 and MOSS-SoundEffect 2.0 | Jarvis's own voice, narration, music and sound effects |
+| Wondershare Filmora | Video editing; Jarvis opens it |
+
+These names belong to their owners.
+
+## Disclaimer
+
+Jarvis is provided "as is", without warranty of any kind. You install and use it at your own risk. To the extent the law allows, the author is not responsible for anything that happens to your computer, files, accounts or data, or for any other loss that comes from installing or using it. Back up important files first.
+
+Version 1.0 was tested on the author's own Windows 11 PC and passed all of its automatic checks there. Other computers differ, so problems are still possible. The AI models, programs and websites Jarvis works with belong to their own makers and have their own terms.

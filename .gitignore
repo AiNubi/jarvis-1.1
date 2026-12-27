@@ -1,0 +1,21 @@
+# Everything stays on this PC unless it is named here. Keys, notes, contacts and the big brain file are never uploaded.
+*
+!.gitignore
+!.gitattributes
+!*.py
+!*.pyw
+!README.md
+!SETUP_PROMPT.md
+!config.example.json
+!jarvis.ico
+!sim_window.html
+!viewer/
+!viewer/*
+viewer/graph-data.js
+!tests/
+!tests/*
+!brain/
+!brain/Modelfile
+!brain/README.txt
+__pycache__/
+*.tmp
