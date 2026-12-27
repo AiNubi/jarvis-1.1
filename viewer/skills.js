@@ -163,16 +163,17 @@ async function pageSide() {
   const rows = [], bad = (id, name, words) => rows.push({id, name, state: 'broken', say: words}), good = (id, name, words) => rows.push({id, name, state: 'ok', say: words});
   const failed = Menu.kit.rehearse();
   failed.length ? bad('pages', 'Menu pages', `These pages do not open: ${failed.join(', ')}. Press F5; if it stays, tell Claude.`) : good('pages', 'Menu pages', 'Every page opens.');
-  const mic = (await navigator.permissions?.query({name: 'microphone'}).catch(() => null))?.state, R = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const mic = (await navigator.permissions?.query({name: 'microphone'}).catch(() => null))?.state, R = window.SpeechRecognition || window.webkitSpeechRecognition, own = await LocalEars.ready();
   const mics = (await navigator.mediaDevices?.enumerateDevices().catch(() => []) || []).filter(d => d.kind === 'audioinput');
-  if (!R) bad('ears', 'My ears', 'This browser cannot understand speech. Open me in Chrome.');
+  if (!R && !own.own) bad('ears', 'My ears', 'This browser cannot understand speech. Open me in Chrome.');
   else if (mic === 'denied') bad('ears', 'My ears', 'Chrome blocks the microphone. Click the icon left of the address and allow it.');
   else if (!mics.length) bad('ears', 'My ears', 'No microphone is connected.');
   else if (mic !== 'granted') rows.push({id: 'ears', name: 'My ears', state: 'setup', say: 'Click the microphone button once and allow it.'});
   else good('ears', 'My ears', Mic.name ? `Listening through ${Mic.name}.` : 'The microphone is allowed. Say something to test it.');
-  const own = await get('/voice/state');
-  if (own?.own && Own.on) good('voice', 'My voice', `I speak as ${own.name}, made on this PC.` + (Mouth.voice ? ` My spare voice is ${Mouth.voice.name}.` : ''));
-  else Mouth.voice ? good('voice', 'My voice', `I speak with my spare voice, ${Mouth.voice.name}` + (own?.why ? `: ${own.why}.` : '.')) : bad('voice', 'My voice', 'Windows gives Chrome no English voice. Add one in Windows Settings, Time and language, Speech.');
+  if (own.own) rows.at(-1).say += ' I understand speech on this PC, without the internet.'; else if (rows.at(-1).state === 'ok') rows.at(-1).say += ` I understand speech through Google, over the internet: my own hearing is off, because ${own.why}.`;
+  const mouth = await get('/voice/state');
+  if (mouth?.own && Own.on) good('voice', 'My voice', `I speak as ${mouth.name}, made on this PC.` + (Mouth.voice ? ` My spare voice is ${Mouth.voice.name}.` : ''));
+  else Mouth.voice ? good('voice', 'My voice', `I speak with my spare voice, ${Mouth.voice.name}` + (mouth?.why ? `: ${mouth.why}.` : '.')) : bad('voice', 'My voice', 'Windows gives Chrome no English voice. Add one in Windows Settings, Time and language, Speech.');
   return rows;
 }
 // \u2713 ready, \u2715 broken or not connected, ! works but wants something from the user
@@ -222,13 +223,13 @@ if (!MUTED) { setTimeout(glance, 3000); setInterval(glance, 30000); }
 // ---- NO BACKGROUND --------------------------------------------------------------------------------------
 // While he floats, his window is cut down to the parts listed here; everything between them is the desktop. A stage keeps the whole panel.
 const Desk = window.Desk = {
-  on: false, night: false, spot: null, last: '', idle: true,
+  on: false, night: false, whole: false, sent: null, spot: null, last: '', idle: true,
   look() {
-    const z = devicePixelRatio, all = !Desk.on || $('#stages').firstElementChild, seen = e => { const r = e.getBoundingClientRect(); return r.width > 3 && r.height > 3 && getComputedStyle(e).visibility !== 'hidden' ? r : null; };
+    const z = devicePixelRatio, all = !Desk.on || Desk.whole || $('#stages').firstElementChild, seen = e => { const r = e.getBoundingClientRect(); return r.width > 3 && r.height > 3 && getComputedStyle(e).visibility !== 'hidden' ? r : null; };
     document.body.classList.toggle('bare', !all);
     const parts = all || Desk.night ? [] : [...document.querySelectorAll('#top,#menu,#menu-open,#reveal,#frame button,#sheet,#panel,#drive,#answer,#status,#bar,#grip,#stale,#rec')].map(e => [seen(e), Math.min(28, parseFloat(getComputedStyle(e).borderTopLeftRadius) * 2 || 0)]).filter(p => p[0]);
     const now = JSON.stringify(parts.map(([r, c]) => [r.left * z, r.top * z, r.width * z, r.height * z, c * z].map(Math.round)));
-    if (now !== Desk.last) { Desk.last = now; post('/window/shape', {shapes: JSON.parse(now)}).then(r => r?.ok, () => false).then(ok => { if (!ok) Desk.last = ''; }); }
+    if (now !== Desk.last) { Desk.last = now; Desk.sent = post('/window/shape', {shapes: JSON.parse(now)}).then(r => r?.ok, () => false).then(ok => { if (!ok) Desk.last = ''; }); }
     // the hologram fills the free space between the menu, an open page and his words
     const sheet = seen($('#sheet')), foot = Math.min(...['#answer', '#status', '#bar'].map(q => seen($(q))?.top ?? innerHeight)), left = (sheet || seen($('#menu')))?.right + 12 || 8, right = seen($('#panel'))?.left ?? seen($('#drive'))?.left ?? innerWidth, top = 58;
     const size = Math.floor(Math.min(right - left - 8, foot - top - 8, 640) * z / 8) * 8;
@@ -306,13 +307,15 @@ const Rec = window.Rec = {
     if (!Ears.on) Mic.release(); return t;
   },
   async start(kind, withMic, hide, smooth) {
-    if (Rec.on) return tell('I am already recording, sir.');
-    const mine = []; Rec.on = true;                                    // from here on only his name reaches him, so nothing you say is taken as an order
+    if (Rec.on) return tell(Rec.rec ? 'I am already recording, sir.' : 'Choose a screen in the box, sir, or press Cancel there.');
+    const mine = []; Rec.on = true; Rec.quit = false;                  // once it runs only his name reaches him, so nothing you say is taken as an order
     try {
       let picture = null, sounds = [];
       if (kind === 'screen') {
-        const d = await navigator.mediaDevices.getDisplayMedia({video: {frameRate: {ideal: 30, max: 30}, width: {max: smooth ? 2560 : 3840}, height: {max: smooth ? 1440 : 2160}}, audio: true, systemAudio: 'include', monitorTypeSurfaces: 'include', surfaceSwitching: 'include'});
-        mine.push(...d.getTracks()); picture = d.getVideoTracks()[0]; sounds = d.getAudioTracks();
+        // Chrome draws its box with the screens in the middle of his window, which is cut away while he floats: unseen, it blocks everything. So he is whole until you have chosen.
+        if (APP) { Desk.whole = true; Desk.look(); await Desk.sent; show('Choose what to record in the box, sir, then press Share. Cancel closes it.'); }
+        const d = await navigator.mediaDevices.getDisplayMedia({video: {displaySurface: 'monitor', frameRate: {ideal: 30, max: 30}, width: {max: smooth ? 2560 : 3840}, height: {max: smooth ? 1440 : 2160}}, audio: true, systemAudio: 'include', monitorTypeSurfaces: 'include', surfaceSwitching: 'include'}).finally(() => { Desk.whole = false; if (APP) { show(''); Desk.look(); } });
+        mine.push(...d.getTracks()); picture = d.getVideoTracks()[0]; sounds = d.getAudioTracks(); if (Rec.quit) throw Object.assign(new Error('Very well, sir. Nothing was recorded.'), {told: true});
       }
       if (kind === 'voice' || withMic) { const m = await Rec.mic(); mine.push(m); sounds.push(m); }
       Rec.ctx = new AudioContext(); const mix = Rec.ctx.createMediaStreamDestination(); Rec.meter = Rec.ctx.createAnalyser(); Rec.meter.fftSize = 2048;
@@ -341,7 +344,7 @@ const Rec = window.Rec = {
     const time = el('span'), show = () => { const s = Math.floor((Date.now() - Rec.began) / 1000); time.textContent = `${kind === 'screen' ? 'Screen' : 'Voice'} ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
     document.body.append(el('div', {id: 'rec'}, el('i'), time, btn('Stop', () => Rec.stop()))); show(); Rec.clock = setInterval(show, 500);
   },
-  stop() { if (Rec.rec?.state !== 'inactive') Rec.rec?.stop(); },
+  stop() { if (!Rec.rec) Rec.quit = true; else if (Rec.rec.state !== 'inactive') Rec.rec.stop(); },
   async finish() {
     const secs = (Date.now() - Rec.began) / 1000; clearInterval(Rec.clock); $('#rec')?.remove(); Rec.tracks.forEach(t => t.stop()); await Rec.line; Rec.ctx?.close(); Rec.ctx = Rec.meter = Rec.rec = null;
     const lost = Rec.lost, r = await post('/record/end', {id: Rec.id, secs}); Rec.on = false; if (APP) await post('/window/show'); if (free()) await open('record'); await tell(lost ? 'The recording stopped early, sir. What was written is kept.' : r.say);
@@ -359,7 +362,7 @@ add('record', 'Recorder', '<rect x="9" y="3" width="6" height="11" rx="3"/><path
   };
   fill(); const buf = new Uint8Array(2048), t = setInterval(() => { if (!Rec.meter) { bar.style.width = '0'; return; } Rec.meter.getByteTimeDomainData(buf); bar.style.width = Math.min(100, Math.max(...buf.map(v => Math.abs(v - 128))) * 1.6) + '%'; }, 100), again_ = setInterval(fill, 2000);
   return {draw: [btn('Record screen', () => Rec.start('screen', mic.checked, hide.checked, smooth.checked), true), micRow, hideRow, smoothRow, btn('Record voice only', () => Rec.start('voice'), true), el('div', {className: 'meter', title: 'How loud it is'}, bar), note, list,
-    hint('Chrome asks which screen or window; tick \u201cAlso share system audio\u201d there to record the sound of the PC. Everything stays on this PC. Say \u201crecord my voice\u201d and \u201cJarvis, stop recording\u201d. Tell people when you record them. Netflix and other paid films record as a black picture.')], leave: () => { clearInterval(t); clearInterval(again_); }};
+    hint('A box asks which screen or window: click its picture, then Share. Switch on \u201cShare with system audio\u201d there to record the sound of the PC. Everything stays on this PC. Say \u201crecord my voice\u201d and \u201cJarvis, stop recording\u201d. Tell people when you record them. Netflix and other paid films record as a black picture.')], leave: () => { clearInterval(t); clearInterval(again_); }};
 }, 'films');
 
 // ---- ENTERTAINMENT: streaming, sports and music, in a window he places but never controls --------------
@@ -376,14 +379,14 @@ add('fun', 'Entertainment', '<rect x="2" y="5" width="20" height="13" rx="2"/><p
 
 // ---- WHAT THE MICROPHONE HEARD -----------------------------------------------------------------------------
 add('hearing', 'My hearing', '<path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/>', () => {
-  const last = hint(''), sound = hint(''), before = box(); last.id = 'heard';
+  const last = hint(''), sound = hint(''), where = hint(''), before = box(); LocalEars.ready().then(r => { where.textContent = r.own ? 'I understand your words on this PC. They never leave it, and I need no internet for it.' : `I understand your words through Google, over the internet, because ${r.why}.`; }); last.id = 'heard';
   const fill = () => {
     last.textContent = Ears.said ? `The microphone last heard: \u201c${Ears.said.text}\u201d` : 'The microphone has heard nothing yet.';
     sound.textContent = Mic.cleaning ? `Noise cancelling is on: ${Mic.cleaning}.` : 'Noise cancelling starts when I listen.';
     before.replaceChildren(...Ears.heard.map(h => row(`\u201c${h.text}\u201d`, h.other?.length ? `Chrome also guessed: ${h.other.join(' / ')}` : '')));
   };
   const t = setInterval(fill, 500); fill();
-  return {leave: () => clearInterval(t), draw: [last, before, sound, hint('These are your last ten sentences, as the microphone brought them. They are kept nowhere: when I close, they are gone. You can talk over me at any time, or say stop.')]};
+  return {leave: () => clearInterval(t), draw: [last, before, sound, where, hint('These are your last ten sentences, as the microphone brought them. They are kept nowhere: when I close, they are gone. You can talk over me at any time, or say stop.')]};
 }, 'settings');
 
 // ---- THE WORDS -----------------------------------------------------------------------------------------
@@ -393,7 +396,7 @@ route('good morning', R("(?:good morning|(?:give me |read me |what(?:'s| is) )?(
 const SITE = {'clone voice': 'clonevoice', clonevoice: 'clonevoice', artistly: 'artistly', 'video express': 'videoexpress', videoexpress: 'videoexpress'}, SITES_ = '(clone ?voice|artistly|video ?express)(?:\\s*(?:\\.|dot)\\s*(?:ai|a i|app))?';
 const siteOf = t => SITE[t.toLowerCase()] || t.toLowerCase().replace(' ', '');
 route('open site', R('(?:(?:open|start|launch|use|show me|go to)\\s+)?' + SITES_), m => Web.open({site: siteOf(m[1])}));
-route('stop recording', R('(?:stop|end|finish)(?: the| my)?(?: screen| voice)? ?(?:recording|recorder)'), async () => { if (!Rec.on) return tell('I am not recording, sir.'); Rec.stop(); });
+route('stop recording', R('(?:stop|end|finish)(?: the| my)?(?: screen| voice)? ?(?:recording|recorder)'), async () => { if (!Rec.on) return tell('I am not recording, sir.'); const asked = !Rec.rec; Rec.stop(); if (asked) await tell('Press Cancel in the box, sir. Nothing is being recorded.'); });
 route('record screen', R('(?:start (?:a |the )?)?(?:record|recording|capture)(?:ing)?(?: of)? (?:my |the )?(?:pc |computer )?(?:screen|desktop|display)|(?:start |make |take )?(?:a |the )?screen (?:record(?:ing|er)?|capture)'), () => Rec.start('screen', true));
 route('record voice', R('(?:start (?:a |the )?)?(?:record|recording)(?:ing)? (?:my |a |the |some )?(?:voice|audio|voice (?:memo|note|recording))|(?:start |make |take |open )?(?:a |the |new )*voice (?:record(?:ing|er)|memo|note)'), () => Rec.start('voice'));
 route('watch', R('(?:(?:open|start|launch|use|go to|watch|play|put on|turn on|listen to|show me|find|search|search for|look for)\\s+)?(?:(.+?)\\s+(?:on|in|with|using)\\s+)?(.+?)'), async (m, text) => {
@@ -440,10 +443,9 @@ route('find file', R("(find|locate|look for|search for|where(?:'s| is| are| did 
   if (r.files?.length && free()) { looked = r; await open('finder'); }
   await tell(r.say);
 });
-const names = () => Object.fromEntries([...document.querySelectorAll('#menu button')].map(b => [b.textContent.trim().toLowerCase(), b.dataset.page]));
+Hud.openByName();
 route('open', R('(open|launch|start|run|show me)(?: up)?\\s+(?:the |my )?(.+?)(?: page| app| program)?'), async (m, text) => {
-  const what = m[2].trim(), pages = names(), page = /app$|program$/i.test(text) ? null : pages[what.toLowerCase()];
-  if (page) { if (!free()) return false; await open(page); return; }
+  const what = m[2].trim();
   if (/^show/i.test(m[1]) || what.split(/\s+/).length > 4 || window.Lab?.named(text) || /https?:|\b(?:simulation|puzzle|film|story|and)\b/i.test(what)) return false;
   const r = await post('/find/app', {name: what});
   if (r.missing && !/^(?:open|launch)/i.test(m[1])) return false;

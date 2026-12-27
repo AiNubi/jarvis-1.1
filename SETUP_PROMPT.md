@@ -33,7 +33,7 @@ Jarvis is a personal assistant that floats on the Windows desktop as a moving ho
 
 **What stays with you.** Jarvis never types passwords or card numbers. Paying, publishing, deleting and accepting terms on websites are yours to press. In Entertainment he only places the window and cannot see or press anything in it.
 
-**What uses the internet.** News, weather, your calendar, YouTube numbers, websites and upgrades. Chrome turns your speech into text through Google. Claude, MiniMax online and Higgsfield are paid extras that stay off until you add a key.
+**What uses the internet.** News, weather, your calendar, YouTube numbers, websites and upgrades. Talking to Jarvis does not, once his hearing is installed; without it Chrome turns your speech into text through Google. Claude, MiniMax online and Higgsfield are paid extras that stay off until you add a key.
 
 ## Disclaimer
 
@@ -94,7 +94,7 @@ Open a new PowerShell afterwards so that the new programs are found. `py -3.12 -
 
 ```powershell
 cd "$HOME\Downloads"
-git clone https://github.com/MrHavenHarmony/jarvis.git my-jarvis
+git clone https://github.com/AiNubi/jarvis.git my-jarvis
 cd my-jarvis
 python -m pip install pillow
 if (-not (Test-Path config.json)) { Copy-Item config.example.json config.json }
@@ -110,7 +110,14 @@ In `config.json`:
 - Leave every `PUT-YOUR-KEY-HERE` as it is. Jarvis works without paid keys. If I want Claude, MiniMax or Higgsfield, I type the key into the file myself.
 - Set `adult_model` to `""`. It names an uncensored brain for adults only (about 23 GB). Leave it off unless I ask for it.
 
-## Step 4: his brain
+## Step 4: his hearing and his brain
+
+```powershell
+python -m pip install faster-whisper==1.2.1
+python -c "from huggingface_hub import snapshot_download as get; get('Systran/faster-whisper-small.en', local_dir='ears')"
+```
+
+This is about 0.6 GB, once. After that he understands English speech without the internet.
 
 ```powershell
 ollama pull gemma4:12b

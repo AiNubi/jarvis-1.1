@@ -246,6 +246,7 @@ def make_server(brain=None, port=PORT, modules=None):
     if modules is None:
         import briefing
         import browser
+        import ears
         import finder
         import hands_drive
         import health
@@ -273,6 +274,7 @@ def make_server(brain=None, port=PORT, modules=None):
         modules["/record/"] = modules["/update/"].recorder = recorder.Recorder(lab)
         modules["/web/"] = web = browser.Browser()
         modules["/voice/"] = voice.Voice()
+        modules["/ears/"] = ears.Ears()
         hands.browser = web.tab
         modules["/health/"] = health.Health(core, modules, home)
 
@@ -383,6 +385,7 @@ def make_server(brain=None, port=PORT, modules=None):
 
     class Server(ThreadingHTTPServer):
         daemon_threads = True
+        request_queue_size = 128                                   # the page asks for some thirty files at once; the usual 5 turned a few away
         allow_reuse_address = False                                # two Jarvises on one port would be confusing
 
         def handle_error(self, request, client_address):
@@ -408,6 +411,7 @@ if __name__ == "__main__":
             sys.exit(f"Port {PORT} is already in use: Jarvis may be running already at http://{HOST}:{PORT}")
     srv.modules["/health/"].routine()
     srv.modules["/voice/"].warm()
+    srv.modules["/ears/"].warm()
     print(f"Jarvis is at http://{HOST}:{PORT} with {len(srv.brain.notes)} notes. Ctrl+C stops him.", flush=True)
     try:
         srv.serve_forever()

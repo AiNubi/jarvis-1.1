@@ -129,8 +129,9 @@ for (const t of ['pointerup', 'keydown']) addEventListener(t, firstTouch, true);
 addEventListener('keydown', e => { if (e.key === 'Escape' && Mouth.talking) { cut(); idle(); } });      // Escape: quiet
 
 // ---- LISTENING ----------------------------------------------------------------------------
+const ADULT_OFF = /^\W*(?:(?:hey|ok|okay|please|jarvis)[\s,]+)*(?:(?:turn |switch )?off (?:the )?adult (?:mode|brain)|(?:turn |switch )?(?:the )?adult (?:mode|brain) off)(?:[\s,]+(?:please|now|jarvis|sir))*\W*$/i;
 const INTERRUPT = new RegExp(`^(?:(?:hey|hi|hello|ok|okay|no|please)[ ,]+)*(?:(?:jarvis|jervis|jarvus|jarves|javis|travis)[ ,]+)?(stop|wait|enough|hold on|(?:be )?quiet|shut up|hush|silence)(?: (?:it|there|now|talking|please|jarvis))*[.!]?$`, 'i');
-const NAME = /^\s*(?:(?:hey|hi|hello|ok|okay)[\s,]+)?(?:jarvis|jervis|jarvus|jarves|javis|travis)\b[\s,.:!?]*/i;   // his name is optional; this drops it, and what Chrome mishears it as
+const NAME = /^\s*(?:(?:hey|hi|hello|ok|okay|a|hay)[\s,]+)?(?:jarvis|jervis|jarvus|jarves|javis|travis)\b[\s,.:!?]*/i;   // his name is optional; this drops it, and what Chrome mishears it as
 const FILLER = /^(?:u+[mh]+|h*m+|a+h+|e+r+m*|oh)[.!?]?$/i;
 const words = t => t.toLowerCase().match(/[a-z0-9']+/g) || [];
 function echo(text) {                                              // mostly words he has just said himself
@@ -205,7 +206,7 @@ const Mic = {
 };
 const Ears = {
   on: false, free: false, tainted: false, buffer: '', timer: 0, rec: null, last: 0, heardAt: -1e9,
-  busy() { return !!this.buffer || performance.now() - this.heardAt < 1200; },   // you are still talking
+  busy() { return !!this.buffer || !!this.rec?.busy || performance.now() - this.heardAt < 1200; },   // you are still talking
 
   heard: [], guesses: [],                                          // the last few sentences, for the My hearing page: only in memory, gone when he closes
   barged: -1e9,
@@ -214,7 +215,7 @@ const Ears = {
   hear(text, final) {
     text = text.trim();
     if (!text) return;
-    if (this.free && (window.Web?.show || window.Rec?.on) && !this.buffer && !NAME.test(text)) return;      // a film is playing or a recording runs: only his name counts
+    if (this.free && (window.Web?.show || window.Rec?.rec) && !this.buffer && !NAME.test(text)) return;      // a film is playing or a recording runs: only his name counts
     if (INTERRUPT.test(text)) {                                    // never buffered, not even waiting for "final"
       const now = performance.now();
       this.clear(); if (final) this.tainted = false;
@@ -222,7 +223,8 @@ const Ears = {
       return;
     }
     if (Mouth.talking && yours(text, final)) { this.barged = performance.now(); cut(); status('hearing you'); }      // talk over him, any time
-    const sure = performance.now() - this.barged < 8000 || NAME.test(text) && !echo(text); if (final) this.barged = -1e9;
+    if (ADULT_OFF.test(text) && final && Mouth.talking) cut();       // this order always counts, also over him or right after he spoke of it
+    const sure = performance.now() - this.barged < 8000 || ADULT_OFF.test(text) || NAME.test(text) && !echo(text); if (final) this.barged = -1e9;
     if (Mouth.talking || performance.now() - Mouth.endedAt < 700) this.tainted = true;   // it began while he was speaking
     const tainted = this.tainted; if (final) this.tainted = false;
     if (!sure && (Mouth.talking || tainted && (!final || echo(text)))) return;   // that is his own voice coming back
@@ -236,6 +238,7 @@ const Ears = {
   arm() { clearTimeout(this.timer); this.timer = setTimeout(() => this.finish(), FINISH_MS); },
   clear() { clearTimeout(this.timer); this.buffer = ''; },
   finish() {
+    if (this.buffer && this.rec?.busy) return this.arm();          // you went on talking, or your last words are still being read
     let said = this.buffer; this.clear();
     if (!said) return;
     this.said = {text: said, other: this.guesses.splice(0)}; this.heard = [this.said, ...this.heard].slice(0, 10);      // shown on the My hearing page; never written down
@@ -248,22 +251,32 @@ const Ears = {
   },
   start(free) {
     if (Mouth.away) return;
-    const R = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!R) { show('This browser has no speech recognition; Chrome does.'); return; }
     this.free = free; this.on = true; this.tainted = false; this.clear();
-    if (!this.rec) {
-      const r = this.rec = new R();
+    if (this.rec) return this.listen();
+    this.choose().then(R => { if (!this.on || this.rec) return this.on && this.listen(); if (!R) { this.stop(); show('This browser has no speech recognition; Chrome does.'); return; } this.listen(R); });
+    status('listening'); this.paint();
+  },
+  // His own ears, on this PC. Chrome's, which need the internet, only when his own are missing or the settings ask for them.
+  own: false, why: '',
+  async choose() {
+    const mine = window.CHROME_EARS ? {own: false, why: 'a test asks for Chrome\u2019s hearing'} : await LocalEars.ready(); this.own = mine.own; this.why = mine.why;
+    return mine.own ? LocalEars : window.SpeechRecognition || window.webkitSpeechRecognition;
+  },
+  listen(R) {
+    const free = this.free;
+    if (R) {
+      const r = this.rec = new R(); r.during = () => Mouth.talking > 0 || performance.now() - Mouth.endedAt < 400;
       r.continuous = true; r.interimResults = true; r.maxAlternatives = 5; r.lang = /^en/i.test(navigator.language) ? navigator.language : 'en-US';
-      r.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) { const all = [...e.results[i]].map(a => a.transcript.trim()); if (e.results[i].isFinal) this.guesses = [...this.guesses, ...all.slice(1)].slice(-8); this.hear(all[0], e.results[i].isFinal); } };
+      r.onresult = e => { if (e.his) this.tainted = true; for (let i = e.resultIndex; i < e.results.length; i++) { const all = [...e.results[i]].map(a => a.transcript.trim()); if (e.results[i].isFinal) this.guesses = [...this.guesses, ...all.slice(1)].slice(-8); this.hear(all[0], e.results[i].isFinal); } };
       r.onerror = e => {
         if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { this.stop(); show('I am not allowed to use the microphone, sir. Close me, then double-click my desktop icon: I allow it when I open.'); }
         else if (e.error === 'audio-capture') { this.stop(); show('I cannot find a microphone.'); }
-        else if (e.error === 'network') { this.stop(); show('I cannot reach Chrome\u2019s speech service. Check the internet, then try again.'); }
+        else if (e.error === 'network') { this.stop(); if (this.own) { this.rec = null; show('My hearing stopped working, sir. Try the microphone again; if it stays silent, start me again.'); return; } show('I cannot reach Chrome\u2019s speech service. Check the internet, then try again.'); }
         else if (e.error === 'language-not-supported') { this.stop(); show('Chrome cannot understand this language by voice.'); }
         else if (e.error === 'no-speech' && !this.free) { this.stop(); show('I heard nothing, sir. Is your microphone on, and not muted?'); }
       };
       r.onaudiostart = () => { this.live = true; };
-      r.onspeechstart = () => { if (!Mouth.talking) status('hearing you'); };
+      r.onspeechstart = () => { if (this.buffer) this.arm(); if (!Mouth.talking) status('hearing you'); };
       r.onend = () => { if (this.on) setTimeout(() => { if (this.on) this.begin(); }, 250); };   // Chrome ends a long silence by itself
     }
     this.live = false; clearTimeout(this.watch);

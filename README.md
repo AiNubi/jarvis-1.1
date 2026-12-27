@@ -1,5 +1,7 @@
 # Jarvis 1.0
 
+You can talk to him without the internet: he hears you, thinks and answers on this PC.
+
 In 1.0: a menu you can hide, eight holograms to choose from, a calm British voice made on your own PC; lists and a calendar that stay open until you choose.
 
 A local butler for Windows: a morning briefing, reminders, notes, news, phone calls, texts, files and apps, children's stories, music, sound effects and narration, a screen and voice recorder, streaming and music services, YouTube numbers, films, simulations and 3D objects. He floats on the desktop with no background; his page is http://127.0.0.1:4700.
@@ -16,6 +18,7 @@ I did not create this Jarvis from scratch. I started by following the channel **
 - By hand: copy `config.example.json` to `config.json`, set your folders and keys, and make a `notes` folder with one folder of `.md` files per subject.
 - Upgrade: Menu, Settings, "Check for upgrades".
 - Test: `python preflight.py`
+- His hearing (English): `python -m pip install faster-whisper==1.2.1`, then `python -c "from huggingface_hub import snapshot_download as get; get('Systran/faster-whisper-small.en', local_dir='ears')"` (0.5 GB, once). Without it he uses Chrome's hearing, over the internet. `config.json`, "hearing", "engine": "chrome" asks for that on purpose.
 - Films: `python setup_ltx.py` says what is missing. Sounds: `python setup_sound.py` does the same, and `--yes` fetches it.
 
 `config.json`, `settings.json`, `contacts.json`, `reminders.json`, `trip.json`, `notes/`, `forgotten/` and the model files are never uploaded.
@@ -32,6 +35,8 @@ I did not create this Jarvis from scratch. I started by following the channel **
 | Higgsfield | Films online (paid, with your own key) |
 | ComfyUI | Runs the film and music models |
 | Gemma 4 in Ollama | Jarvis's brain, on this PC |
+| Whisper small.en, by OpenAI, run by faster-whisper | Jarvis's hearing, on this PC |
+| three.js and 3d-force-graph (MIT licence) | His holograms and stars; copies are in `viewer/lib` |
 | Claude | Wrote the code with me; can also be his brain, with your own key |
 | Kokoro, ACE-Step 1.5 and MOSS-SoundEffect 2.0 | Jarvis's own voice, narration, music and sound effects |
 | Wondershare Filmora | Video editing; Jarvis opens it |

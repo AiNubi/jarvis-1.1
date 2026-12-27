@@ -9,6 +9,7 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
+import update
 import window
 
 HERE, PAGE = Path(__file__).resolve().parent, "http://127.0.0.1:4700"
@@ -57,6 +58,9 @@ if not up(PAGE):
     if not wait(PAGE, 40):
         say("Jarvis did not start. Look at the Jarvis window on the taskbar for the reason.")
         sys.exit(1)
+elif not str(ask("/update/state").get("version", "")).startswith(update.VERSION):      # another Jarvis has the place
+    say(f"Another version of Jarvis is running. Close his small window on the taskbar first, then open Jarvis {update.VERSION} again.")
+    sys.exit()
 elif ask("/update/state").get("stale"):                              # new files, old Jarvis: restart him, unless he is busy
     r = ask("/update/restart", b"{}")
     if r.get("restart"):

@@ -11,6 +11,7 @@
 !sim_window.html
 !viewer/
 !viewer/*
+!viewer/lib/**
 viewer/graph-data.js
 !tests/
 !tests/*

@@ -20,6 +20,9 @@
     "voice": "bm_george",
     "speed": 0.92
   },
+  "hearing": {
+    "engine": "local"
+  },
   "films": {
     "provider": "ltx",
     "extra_models": ""

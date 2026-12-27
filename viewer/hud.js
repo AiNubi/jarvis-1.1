@@ -42,5 +42,38 @@ route('hologram', R('(?:(?:use|show|show me|try|pick|choose|select|be|become|tur
   const what = m[1].replace(/\b(?:the|a|an|hologram)\b/gi, ' ').trim(), d = what.split(/\s+/).length <= 3 && H.designs.find(d => d.words.test(what)); if (!d) return false;
   H.choose(d.id); await tell(`${d.name}, sir.`);
 });
-window.Hud = {bare, get clean() { return clean(); }};
+// ---- HIS MENU BY VOICE ---- every page opens and closes by its name, and what stands on an open page can be pressed, in the words people really use
+const ASK = '^\\W*(?:(?:hey|ok|okay|now|so|and|then|please|just|jarvis|sorry|can you|could you|would you|will you|can we|let\'?s|i (?:want|need|would like|\'d like) (?:you )?to|i\'d like (?:you )?to|go ahead and)[\\s,]+)*', DONE = '(?:[\\s,]+(?:please|now|again|for me|jarvis|sir|thanks|thank you|right now))*\\W*$', S = s => new RegExp(ASK + s + DONE, 'i');
+const ALSO = {recorder: 'record', recording: 'record', recordings: 'record', 'screen recorder': 'record', trip: 'trip', briefing: 'briefing', reminder: 'reminders', timers: 'reminders', calls: 'phone', phone: 'phone', message: 'texts', messages: 'texts', texts: 'texts', text: 'texts', film: 'films', 'film maker': 'films', 'film studio': 'films', 'video maker': 'films', videos: 'library', films: 'library', story: 'story', stories: 'story', sound: 'sound', sounds: 'sound', music: 'sound', objects: '3D objects',
+  simulation: 'sims', web: 'web', website: 'web', websites: 'web', 'you tube': 'youtube', note: 'notes', files: 'finder', apps: 'finder', 'file finder': 'finder', hologram: 'hologram', microphone: 'hearing', hearing: 'hearing', health: 'health', adult: 'adult', setting: 'settings', options: 'settings'}; ALSO.objects = 'objects';
+const free = () => !$('#stages').firstElementChild, plain = t => t.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+function pageOf(words) {                                           // "the recorder menu" -> record; exact names first
+  const all = Object.fromEntries([...document.querySelectorAll('#menu button')].map(b => [plain(b.textContent), b.dataset.page])), bare_ = t => t.replace(/^(?:(?:the|my|your|that|this|a) )+/, ''), t = plain(words);
+  for (const w of [t, bare_(t), bare_(t).replace(/ (?:menu|page|panel|section|tab|screen|window)$/, '')]) { const id = all[w] || all['my ' + w] || Object.hasOwn(ALSO, w) && ALSO[w]; if (id) return id; }
+  return '';
+}
+const away_ = '(?:close|hide|shut|exit|leave|dismiss|remove|fold|collapse|clear|get rid of|put away|turn off|take away)(?: down| up| away| out of)?', those = '(?:(?:all|of|the|your|my|those|these|that|this|both|open|other) )*';
+route('close menus', S(`${away_} ${those}(?:menus?|pages?|panels?|tabs?|boxes|box)(?: bar)?(?: (?:down|away|off))?`), (m, text) => {
+  if (!free() && !Menu.state.page && !Menu.shown) return false; cut(); const page = Menu.state.page, one = page && !/menu/i.test(text); Menu.shut(); if (!one) Menu.reveal(false);
+});
+route('close page', S('(?:(?:close|hide|shut|exit|leave|dismiss|get rid of|put away)(?: down)? (.+?)|go back|close|exit)'), m => {
+  const page = Menu.state.page; if (!page || /\badult mode$/i.test(m[1] || '')) return false; if (m[1] && !/^(?:it|this|that|them|those|these|everything|all)$/i.test(m[1]) && pageOf(m[1]) !== page) return false; cut(); Menu.shut();
+});
+route('pull menu', S(`(?:show|open|bring|pull|get|give|put|see|display|unhide)(?: me)?(?: up| out| back| on| down)? ${those}menus?(?: bar)?(?: (?:up|out|back|on|down))?`), () => { cut(); if (clean()) bare(false); Menu.reveal(true); });
+// registered by skills.js, after the sentences that do more than open a page ("show me my trip" also reads it)
+const openByName = () => route('open page', S('(open|show|go|take|switch|bring|pull|give|get|see|start|display)(?: me)?(?: up| back| out| over)?(?: to| into)? (.+?)(?: (?:up|out))?'), async (m, text) => {
+  if (/\b(?:app|program)\b/i.test(m[2])) return false; const id = pageOf(m[2]); if (!id) return false;
+  if (!free()) { await tell('Say \u201cclose it\u201d first, sir; then I can open that.'); return; }
+  cut(); if (clean()) bare(false); await open(id);
+});
+// "press Save to Downloads", "tick hide Jarvis": only what is on the open page. Anything that deletes, or forgets, stays yours.
+route('press', S('(press|click(?: on)?|tap|push|hit|tick|untick|check|uncheck)(?: on)? (?:the |that )?(.+?)(?: (?:button|box|option))?'), async m => {
+  if (!Menu.state.page || !free()) return false; const want = plain(m[2]), sheet = $('#sheet'), tick = /tick|check/i.test(m[1]);
+  const all = [...sheet.querySelectorAll('button,label.tick')].filter(e => e.offsetParent && !e.disabled).map(e => [plain(e.textContent), e]).filter(([t]) => t && (t === want || want.length > 3 && t.startsWith(want))), exact = all.filter(([t]) => t === want), got = exact.length ? exact : all;
+  if (!got.length) return false; const [name, e] = got[0], box = e.matches('label') && e.querySelector('input');
+  if (/\b(?:delete|forget|erase|remove|send|call|pay)\b/.test(name)) { await tell('That one I leave to your own hand, sir.'); return; }
+  if (new Set(got.map(g => g[0])).size > 1 || got.length > 1) { await tell('There are several like that, sir. Please press the one you mean.'); return; }
+  cut(); if (box) { const on = !/^un/i.test(m[1]); if (!tick || box.checked !== on) box.click(); } else e.click();
+});
+window.Hud = {bare, openByName, get clean() { return clean(); }};
 })();

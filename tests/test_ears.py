@@ -1,0 +1,90 @@
+"""His own ears offline: real speech, made by his own voice, goes through a pretend microphone and comes out as the question he is asked. The browser has no internet at all."""
+import base64
+import os
+import tempfile
+import time
+import wave
+from pathlib import Path
+
+import numpy as np
+
+from bench_kit import *
+import cdp  # noqa: E402
+import ears  # noqa: E402
+import sound  # noqa: E402
+
+w = World(lambda body: "NOTES: none\nIt is far, sir.")
+mod = w.srv.modules["/ears/"]
+HAVE = not mod.why() and not sound.missing("voice")
+
+
+def pcm(x):
+    return base64.b64encode((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes()).decode()
+
+
+def speech(text, voice="am_michael"):
+    x, rate = w.srv.modules["/voice/"].load().create(text, voice=voice, speed=1.05, lang="en-us")
+    x = np.asarray(x).reshape(-1)
+    x = np.interp(np.linspace(0, len(x) - 1, int(len(x) * 16000 / rate)), np.arange(len(x)), x)
+    return np.concatenate([np.zeros(4000), x * .05 / np.sqrt((x ** 2).mean()), np.zeros(6000)])
+
+
+def tidy():
+    for said, want in (("Wait Wait", "Wait"), ("next hologram next hologram next hologram", "next hologram"), ("no no I mean the red one", "no no I mean the red one"), ("very very good", "very very good")):
+        eq(ears.once(said), want)
+    for said, want in (("Adult Modon", "adult mode on"), ("Adult Modons", "adult mode on"), ("Adult mode of.", "adult mode off"), ("Jarvis, adult mode on, please.", "Jarvis, adult mode on, please"), ("What is adult mode on a phone?", None), ("Tell me about a modern on-ramp", None)):
+        m = ears.ADULT.match(said)
+        eq(m and ears.ADULT.sub(lambda m: f"{m[1]}{m[2] or ''}adult mode {'on' if m[3].lower()[:2] == 'on' else 'off'}{m[4]}", said), want)
+    eq([bool(ears.GHOSTS.match(t)) for t in ("Thank you for watching!", "you", ".", "stop", "thank you", "you are late")], [True, True, True, False, False, False])
+
+
+def server():
+    eq(w.get("/ears/state")["own"], True)
+    for line in ("What is a black hole?", "Hide the menu"):
+        r = w.post("/ears/hear", {"sound": pcm(speech(line)), "final": True})
+        eq(r["text"].lower().strip(".?"), line.lower().strip(".?"))
+        assert r["ms"] < 4000, r
+    noise = np.random.default_rng(1).normal(0, .03, 32000)
+    eq([w.post("/ears/hear", {"sound": pcm(x), "final": True})["text"] for x in (np.zeros(32000), noise, np.zeros(10))], ["", "", ""])
+    eq(w.post("/ears/hear", {"sound": "not sound!", "final": True})["ok"], False)
+    w.conf["hearing"] = {"engine": "chrome"}
+    w.write()
+    eq(w.get("/ears/state")["own"], False)
+    w.conf["hearing"] = {"dir": str(Path(w.tmp) / "nowhere")}
+    w.write()
+    assert "not installed" in w.get("/ears/state")["why"]
+    w.conf.pop("hearing")
+    w.write()
+
+
+def page():
+    quiet = lambda s: np.zeros(int(16000 * s))
+    x = np.concatenate([quiet(7), speech("How far away is the moon?"), quiet(5), speech("Hide the menu", "bf_emma"), quiet(60)])
+    path = os.path.join(tempfile.mkdtemp(prefix="jarvis-test-"), "mic.wav")
+    with wave.open(path, "wb") as f:
+        f.setnchannels(1), f.setsampwidth(2), f.setframerate(16000), f.writeframes((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())
+    real = cdp.subprocess.Popen
+    more = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", f"--use-file-for-fake-audio-capture={path}%noloop", "--autoplay-policy=no-user-gesture-required", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]
+    cdp.subprocess.Popen = lambda a, *k, **o: real([*a[:-1], *more, a[-1]], *k, **o)
+    try:
+        c = cdp.Chrome()
+    finally:
+        cdp.subprocess.Popen = real
+    with c:
+        p = c.page(w.url + "/", SPEECH_STUB)
+        p.until("!!(window.Menu && window.Hologram && window.Galaxy)", 40, "the page without internet")
+        eq(p.js("performance.getEntriesByType('resource').map(r => r.name).filter(n => /^https?:/.test(n) && !n.startsWith(location.origin))"), [])
+        p.click(640, 300)
+        p.js("window.__asked = []; const real = ask; ask = (t, ...r) => { __asked.push(t); return real(t, ...r); }; window.webkitSpeechRecognition = window.SpeechRecognition = class { start() { __asked.push('GOOGLE'); } stop() {} }; Ears.start(true); 0")
+        p.until("__asked.length > 1", 45)
+        eq([t.lower().strip(".?") for t in p.js("__asked")], ["how far away is the moon", "hide the menu"])
+        assert p.js("Ears.own && Ears.on")
+        p.js("Ears.stop(); 0")
+        eq(p.js("[Ears.rec.on, Ears.rec.busy, !!Mic.track]"), [False, False, False])
+
+
+check("EARS drops film subtitles and stutters", tidy)
+if HAVE:
+    check("EARS turns speech into text on this PC, and noise into nothing", server)
+    check("EARS hears a question and an order through the page, with no internet and without Google", page)
+done()

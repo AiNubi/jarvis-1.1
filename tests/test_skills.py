@@ -557,6 +557,28 @@ def main():
             for text, want in (("record my screen", "Would record screen"), ("start a screen recording", "Would record screen"), ("record my voice", "Would record voice"), ("voice recorder", "Would record voice"), ("stop recording", "I am not recording")):
                 ask(text, want)
             p.js("Rec.start = keep; 0")
+            go = lambda text: (p.js(f"cut(); await ask({json.dumps(text)}); 0"), p.js("[Menu.state.page, Menu.shown]"))[1]
+            for text, page in (("open the recorder", "record"), ("Jarvis, can you please pull up the settings menu", "settings"), ("go to my files", "finder"), ("show me the sound studio page", "sound"), ("take me to the holograms", "hologram"), ("open notes", "notes")):
+                p.js("Menu.shut(); 0")
+                eq((text, go(text)[0]), (text, page))
+            for text, want in (("can you please close this page", ["", True]), ("Jarvis, can you please close those menus?", ["", False]), ("pull up the menu", ["", True]), ("I want you to close all of the menus now", ["", False]), ("bring the menu back", ["", True])):
+                eq((text, go(text)), (text, want))
+            go("open the recorder menu")
+            eq(p.js("document.querySelectorAll('#sheet input')[1].checked"), False)
+            go("tick hide Jarvis while the screen is recorded")
+            eq(p.js("document.querySelectorAll('#sheet input')[1].checked"), True)
+            p.js("Rec.start = k => { did.push('pressed ' + k); }; 0")
+            go("press record screen")
+            eq(p.js("did.at(-1)"), "pressed screen")
+            p.js("Rec.start = keep; 0")
+            eq(go("close the recorder")[0], "")
+            # Chrome's box with the screens is open: he is whole until it is answered, still listens, and "stop recording" leaves nothing running
+            p.js("""window.answer_ = null; navigator.mediaDevices.getDisplayMedia = () => new Promise((yes, no) => { answer_ = no; }); Rec.start('screen', false); 0""")
+            p.until("!!answer_")
+            eq(p.js("[Rec.on, !!Rec.rec]"), [True, False])
+            ask("stop recording", "Press Cancel in the box")
+            p.js("answer_(new DOMException('no', 'NotAllowedError')); 0")
+            p.until("!Rec.on && !Desk.whole")
             for text in ("where is my flight", "open question for you", "what is a trip hazard"):
                 ask(text, "Quite so, sir." if text != "open question for you" else "no program called")
             p.js("Menu.open('memory'); 0")

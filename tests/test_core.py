@@ -158,10 +158,17 @@ with Chrome() as chrome:
         p.js("Ears.hear('go ahead with the hotel', true); 0")                    # you, once he is quiet, even in his words
         p.until("__sent.length")
         eq(p.js("__sent[0][1]"), "go ahead with the hotel")
+        p.until("__sent.length && !Mouth.talking")
+        p.js("__sent = []; speak('Adult mode is on, sir. This is a long story about a cat'); Ears.hear('adult mode on', true); 0")
+        eq(p.js("[Ears.buffer, Mouth.talking]"), ["", 1])
+        p.js("Ears.hear('adult mode off', true); 0")                             # always counts, also said over him
+        eq(p.js("Mouth.talking"), 0)
+        p.until("__sent.length")
+        eq(p.js("__sent[0][1]"), "adult mode off")
         p.js("window.__speakMs = 30; 0")
 
     def hands_free():
-        p.js('''window.webkitSpeechRecognition = window.SpeechRecognition = class { start() { this.onaudiostart?.(); } stop() {} }; Ears.on = false; Ears.rec = null; document.querySelector('#wake').click(); 0''')
+        p.js('''window.CHROME_EARS = true; window.webkitSpeechRecognition = window.SpeechRecognition = class { start() { this.onaudiostart?.(); } stop() {} }; Ears.on = false; Ears.rec = null; document.querySelector('#wake').click(); 0''')
         p.until('Ears.live', 10)
         eq(p.js("[Ears.on, Ears.free, Ears.live, localStorage.getItem('jarvis-hands-free')]"), [True, True, True, "1"])
         p.js("Ears.rec.onerror({error: 'network'}); 0")

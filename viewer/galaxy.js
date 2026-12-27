@@ -1,10 +1,10 @@
-// The galaxy: every note a star. 3d-force-graph from a CDN, pinned.
+// The galaxy: every note a star. 3d-force-graph 1.81.9 and three 0.188.0 are in lib/, so that he needs no internet.
 import * as THREE from 'three';
 window.THREE = {...THREE};                                         // 3d-force-graph then shares this copy
 await new Promise((ok, no) => {
   const s = document.createElement('script');
-  s.src = 'https://cdn.jsdelivr.net/npm/3d-force-graph@1.81.9/dist/3d-force-graph.min.js';
-  s.onload = ok; s.onerror = () => { show('The galaxy could not load; it needs the internet the first time.'); no(new Error('3d-force-graph did not load')); };
+  s.src = '/lib/3d-force-graph.min.js';
+  s.onload = ok; s.onerror = () => { show('The galaxy could not load. Press F5.'); no(new Error('3d-force-graph did not load')); };
   document.head.append(s);
 });
 

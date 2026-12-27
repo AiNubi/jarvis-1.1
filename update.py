@@ -13,9 +13,9 @@ import build
 
 VERSION = "1.0"
 ROOT, BRANCH = build.ROOT, "main"
-PRIVATE = re.compile(r"^(?:(?:config|contacts|settings|reminders|trip)\.json|.*\.damaged-|(?:notes|forgotten|window|browser|theatre)/|brain/.*\.gguf|viewer/graph-data\.js)", re.I)
+PRIVATE = re.compile(r"^(?:(?:config|contacts|settings|reminders|trip)\.json|.*\.damaged-|(?:notes|forgotten|window|browser|theatre|ears|venv)/|brain/.*\.gguf|viewer/graph-data\.js)", re.I)
 ADDRESS = re.compile(r"https://github\.com/[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+")
-PROOF = "import server, menu, news, phone, remind, finder, briefing, youtube, story, sound, memory, health, window, orb, shows, recorder, browser, voice, update, simlab, cinema, studios, study, sculpt, hands_drive, local"
+PROOF = "import server, menu, news, phone, remind, finder, briefing, youtube, story, sound, memory, health, window, orb, shows, recorder, browser, voice, ears, update, simlab, cinema, studios, study, sculpt, hands_drive, local"
 HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 _lock = threading.Lock()
 BORN = time.time()
