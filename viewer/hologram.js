@@ -18,10 +18,12 @@ export class Theatre {
     this.renderer = new THREE.WebGLRenderer({antialias: false, powerPreference: 'high-performance'}); this.renderer.setClearColor(0, 1); this.size = 0; this.made = new Map();
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(38, 1, .1, 50); this.camera.position.z = 9.9;
     this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(size, size, {type: THREE.HalfFloatType, samples: 4})); this.bloom = new UnrealBloomPass(new THREE.Vector2(size, size), .5, .55, 0);
-    this.finish = new ShaderPass({uniforms: {tDiffuse: {value: null}, t: {value: 0}, v: {value: 0}, glitch: {value: 0}, reveal: {value: 1}}, vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-      fragmentShader: `uniform sampler2D tDiffuse; uniform float t, v, glitch, reveal; varying vec2 at; float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    this.finish = new ShaderPass({uniforms: {tDiffuse: {value: null}, t: {value: 0}, v: {value: 0}, glitch: {value: 0}, reveal: {value: 1}, dot_: {value: 0}}, vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `uniform sampler2D tDiffuse; uniform float t, v, glitch, reveal, dot_; varying vec2 at;
+        vec3 fine(vec2 p) { vec2 d = vec2(dot_, -dot_); return .25 * (texture2D(tDiffuse, p + d.xx).rgb + texture2D(tDiffuse, p + d.xy).rgb + texture2D(tDiffuse, p + d.yx).rgb + texture2D(tDiffuse, p + d.yy).rgb); }      // many drawn dots become one on the screen
+        float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
         void main() { vec2 uv = at, c = at - .5; float tick = floor(t * 22.), row = floor(at.y * 34.); if (h(vec2(row, tick)) < glitch * .45) uv.x += (h(vec2(tick, row)) - .5) * .16 * glitch;
-          float off = .0008 + dot(c, c) * .004 * (1. + v * 2.) + glitch * .008; vec3 col = vec3(texture2D(tDiffuse, uv + vec2(off, 0.)).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - vec2(off, 0.)).b);
+          float off = .0008 + dot(c, c) * .004 * (1. + v * 2.) + glitch * .008; vec3 col = vec3(fine(uv + vec2(off, 0.)).r, fine(uv).g, fine(uv - vec2(off, 0.)).b);
           col *= .93 + .07 * sin(at.y * 6.2832 * 170.) + .16 * exp(-abs(fract(at.y + t * .13) - .5) * 26.); col *= .985 + .015 * sin(t * 57.);
           float line = reveal * 1.24 - .12, open = 1. - smoothstep(line - .05, line, at.y), wide = 1. - smoothstep(.2, .46, abs(c.x)); col = col * open + vec3(.36, .86, 1.) * exp(-abs(at.y - line) * 110.) * wide * (1. - step(.999, reveal)) * 1.6;
           col = max(vec3(0.), col - .035 - .035 * v); col = 1. - exp(-col * 1.5); col *= 1. - smoothstep(.86, 1., length(c) * 2.); gl_FragColor = vec4(col, 1.);
@@ -29,18 +31,31 @@ export class Theatre {
         }`});
     this.composer.addPass(new RenderPass(this.scene, this.camera)); this.composer.addPass(this.bloom); this.composer.addPass(this.finish); this.fit(size, ratio);
   }
-  fit(size, ratio) { if (this.size === size && this.ratio === ratio) return; this.size = size; this.ratio = ratio; this.renderer.setPixelRatio(ratio); this.renderer.setSize(size, size, false); this.composer.setPixelRatio(ratio); this.composer.setSize(size, size); }
+  // `ratio` is how finely he is drawn, `shows` how fine the screen is: drawn finer than it shows, every line comes out clean.
+  fit(size, ratio, shows = ratio) {
+    shows = Math.min(shows, ratio); if (this.size === size && this.ratio === ratio && this.shows === shows) return; Object.assign(this, {size, ratio, shows});
+    this.renderer.setPixelRatio(shows); this.renderer.setSize(size, size, false); this.composer.setPixelRatio(ratio); this.composer.setSize(size, size); this.finish.material.uniforms.dot_.value = ratio > shows ? .25 / (size * shows) : 0;
+  }
   draw(design, t, v, {scale = 1, glitch = 0, reveal = 1} = {}) {
     if (!this.made.has(design.id)) { const m = design.make(); this.made.set(design.id, m); this.scene.add(m.group); }
     for (const [id, m] of this.made) m.group.visible = id === design.id;
-    const m = this.made.get(design.id); m.group.scale.setScalar(scale); drive(m, t, v, this.size * this.ratio / 620);
+    const m = this.made.get(design.id); m.group.scale.setScalar(scale); drive(m, t, v, this.size * this.ratio / 620, Math.max(1, this.ratio));
     this.bloom.strength = design.bloom.strength * (1 + v * .35); this.bloom.radius = design.bloom.radius; const u = this.finish.material.uniforms; u.t.value = t; u.v.value = v; u.glitch.value = still ? 0 : glitch; u.reveal.value = still ? 1 : reveal;
     this.composer.render();
   }
 }
 
 const desk = () => window.Desk?.spot, flat = document.createElement('canvas'), pen = flat.getContext('2d');
-function fit() { const s = desk() ? desk().size : box.clientWidth; if (kit && s) kit.fit(s, desk() ? 1 : Math.min(devicePixelRatio, 1.5)); }
+// HOW FINE. Up to the detail of an 8K screen (4320 dots high), whatever the screen is. He begins plainly and climbs a step while the picture stays smooth; when it does not, he goes back one and waits before trying again.
+let step = 0, quick = 0, slow = 0, wait = 0; try { step = Math.min(3, +localStorage.getItem('jarvis-hologram-detail') || 0); } catch {}
+const plain = () => desk() ? 1 : Math.min(devicePixelRatio, 1.5);
+function detail(size) { const low = plain(), top = Math.max(low, Math.min(4320 / innerHeight, 3600 / size)); return low + (desk() ? Math.min(1, step) : (top - low) * step / 3); }
+function pace(ms, now) {
+  if (ms > 250 || document.hidden) return; if (ms < 21) { quick++; slow = Math.max(0, slow - .5); } else if (ms > 27) { slow++; quick = 0; }
+  const to = slow > 14 && step ? step - 1 : quick > 45 && step < 3 && now > wait ? step + 1 : step; if (to === step) return;
+  if (to < step) wait = now + 60000; step = to; quick = slow = 0; try { localStorage.setItem('jarvis-hologram-detail', step); } catch {}
+}
+function fit() { const s = desk() ? desk().size : box.clientWidth; if (kit && s) kit.fit(s, detail(s), desk() ? 1 : devicePixelRatio); }
 // Without a background he is drawn on the desktop itself: each picture goes to the server, which shows only its light.
 let sending = false, sent = 0;
 function send(now, spot) {
@@ -54,7 +69,7 @@ function send(now, spot) {
 function frame(now) {
   const spot = desk(), up = talking || now < until || !!window.Hud?.clean || window.Menu?.state.page === 'hologram'; fit();      // in the clean view and beside the samples he stays
   if (spot && !up && shown < .02 && reveal >= 1 && now - last < 38) return requestAnimationFrame(frame);      // at rest there is no need for more pictures than the desktop shows
-  const dt = Math.min(.05, (now - last) / 1000 || .016); last = now;
+  if (!spot) pace(now - last, now); const dt = Math.min(.05, (now - last) / 1000 || .016); last = now;
   beats = beats.filter(b => now - b.at < 420);
   let want = talking ? .14 : 0;
   for (const b of beats) { const x = (now - b.at) / 1000; if (x > 0) want = Math.max(want, b.loud * Math.min(1, x / .045) * Math.exp(-Math.max(0, x - .045) * 7)); }
@@ -82,14 +97,14 @@ function choose(id) {
 // The samples: every design alive in its own little picture, for as long as the page is open.
 let small = null;
 function samples(list) {                                            // [[id, canvas], ...]; returns what stops them
-  try { small ||= new Theatre(200, 1.25); } catch { return null; }
-  const all = list.map(([id, canvas]) => { canvas.width = canvas.height = 250; return {d: DESIGNS.find(d => d.id === id), pen: canvas.getContext('2d'), born: 0}; }); let on = true, i = 0, before = 0;
+  const wide = step ? 500 : 250; try { small ||= new Theatre(200, 1.25); small.fit(200, wide / 100, wide / 200); } catch { return null; }
+  const all = list.map(([id, canvas]) => { canvas.width = canvas.height = wide; return {d: DESIGNS.find(d => d.id === id), pen: canvas.getContext('2d'), born: 0}; }); let on = true, i = 0, before = 0;
   const tick = now => {
     if (!on) return; requestAnimationFrame(tick); if (now - before < 30 || document.hidden) return; before = now;
     const end = performance.now() + 10;
     for (let k = 0; k < 4; k++) {                                    // half of them each time, and never so many that the page waits
       const s = all[i++ % all.length], t = 3 + now / 1000 * (still ? .12 : 1); s.born ||= now;
-      small.draw(s.d, t, still ? .1 : .1 + .32 * Math.max(0, Math.sin(now / 420 + i)) * Math.max(0, Math.sin(now / 1900 + i)), {reveal: (now - s.born) / 900}); s.pen.drawImage(small.renderer.domElement, 0, 0, 250, 250); s.done = true;
+      small.draw(s.d, t, still ? .1 : .1 + .32 * Math.max(0, Math.sin(now / 420 + i)) * Math.max(0, Math.sin(now / 1900 + i)), {reveal: (now - s.born) / 900}); s.pen.drawImage(small.renderer.domElement, 0, 0, wide, wide); s.done = true;
       if (performance.now() > end) break;
     }
   };
@@ -114,6 +129,6 @@ addEventListener('jarvis-voice', e => {
 });
 addEventListener('resize', fit);
 new ResizeObserver(fit).observe(box);
-window.Hologram = {rest: () => wake(true), choose, samples, designs: DESIGNS.map(({id, name, about, words}) => ({id, name, about, words})), get chosen() { return chosen.id; }, get state() { return {talking, running, level, shown, beats: beats.length, chosen: chosen.id}; }};
+window.Hologram = {rest: () => wake(true), choose, samples, designs: DESIGNS.map(({id, name, about, words}) => ({id, name, about, words})), get chosen() { return chosen.id; }, get state() { return {talking, running, level, shown, beats: beats.length, chosen: chosen.id, step, drawn: kit ? Math.round(kit.size * kit.ratio) : 0}; }};
 setTimeout(() => { if (!running) try { ready(); kit.draw(chosen, 0, 0); } catch {} }, 1200);      // made ready before his first word, so that it does not stumble over it
 dispatchEvent(new Event('hologram-ready'));

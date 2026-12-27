@@ -7,7 +7,7 @@ const ADD = {transparent: true, depthWrite: false, depthTest: false, blending: T
 const light = (color, opacity) => new THREE.MeshBasicMaterial({color, opacity, side: THREE.DoubleSide, ...ADD});
 const wire = (color, opacity) => new THREE.LineBasicMaterial({color, opacity, ...ADD});
 const group = (...kids) => { const g = new THREE.Group(); g.add(...kids.filter(Boolean)); return g; };
-const arc = (radius, wide, from, long, color, alpha) => new THREE.Mesh(new THREE.RingGeometry(radius, radius + wide, Math.max(8, Math.ceil(long * 28)), 1, from, long), light(color, alpha));
+const arc = (radius, wide, from, long, color, alpha) => new THREE.Mesh(new THREE.RingGeometry(radius, radius + wide, Math.max(8, Math.ceil(long * 48)), 1, from, long), light(color, alpha));
 const dice = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;      // the same shape every time
 const NOISE = `float hash(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float noise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
@@ -39,7 +39,11 @@ function dots(n, fill, where, a = CYAN, b = GOLD) {
 const sheet = (size, body, extra = '') => new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.ShaderMaterial({...ADD, side: THREE.DoubleSide, uniforms: {t: {value: 0}, v: {value: 0}, a: {value: CYAN}, b: {value: GOLD}},
   vertexShader: 'varying vec2 at; void main() { at = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
   fragmentShader: `uniform float t, v; uniform vec3 a, b; varying vec2 at; ${NOISE} ${extra} void main() { vec2 uv = at; vec3 col = vec3(0.); float r = length(uv), an = atan(uv.y, uv.x); ${body} gl_FragColor = vec4(col, 1.); }`}));
-const run = (g, t, v, px) => g.traverse(o => { const u = o.material?.uniforms; if (u?.t) { u.t.value = t; u.v.value = v; if (u.px) u.px.value = px; } });
+// A line is always one drawn dot wide, so the finer the drawing, the thinner it gets: `thin` gives its light back.
+const run = (g, t, v, px, thin = 1) => g.traverse(o => {
+  const m = o.material, u = m?.uniforms; if (u?.t) { u.t.value = t; u.v.value = v; if (u.px) u.px.value = px; if (u.thin) u.thin.value = thin; }
+  if (o.isLine && m.isLineBasicMaterial) { m.userData.color ||= m.color.clone(); m.color.copy(m.userData.color).multiplyScalar(thin); }
+});
 
 // the ring of voice bars, with a fine scale outside it
 function dial(radius = 2.44, cold = CYAN, warm = GOLD) {
@@ -59,9 +63,9 @@ function dial(radius = 2.44, cold = CYAN, warm = GOLD) {
 // the projector underneath: rings on the floor and a cone of light rising from them
 function projector(color, y = -2.72) {
   const floor = group(arc(.5, .03, 0, TAU, color, .8), arc(.95, .012, 0, TAU, color, .6), ...[0, 1, 2, 3].map(i => arc(1.12, .09, i * TAU / 4, 1.1, color, .55)), arc(1.5, .015, 0, TAU, color, .45), ...Array.from({length: 24}, (_, i) => arc(1.6, .06, i * TAU / 24, .05, color, .6)));
-  const cone = new THREE.Mesh(new THREE.CylinderGeometry(2.3, .55, 4.4, 72, 1, true), new THREE.ShaderMaterial({...ADD, side: THREE.DoubleSide, uniforms: {t: {value: 0}, v: {value: 0}, a: {value: color}},
+  const cone = new THREE.Mesh(new THREE.CylinderGeometry(2.3, .55, 4.4, 128, 1, true), new THREE.ShaderMaterial({...ADD, side: THREE.DoubleSide, uniforms: {t: {value: 0}, v: {value: 0}, a: {value: color}},
     vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `uniform float t, v; uniform vec3 a; varying vec2 at; ${NOISE} void main() { float ray = noise(vec3(at.x * 90., t * .6, 2.)) * noise(vec3(at.x * 31., t * .3, 9.)); gl_FragColor = vec4(a * pow(1. - at.y, 2.2) * (.015 + ray * (.17 + v * .35)), 1.); }`}));
+    fragmentShader: `uniform float t, v; uniform vec3 a; varying vec2 at; ${NOISE} void main() { float ray = noise(vec3(at.x * 90., t * .6, 2.)) * noise(vec3(at.x * 31., t * .3, 9.)); gl_FragColor = vec4(a * pow(max(0., 1. - at.y), 2.2) * (.015 + ray * (.17 + v * .35)), 1.); }`}));
   floor.rotation.x = -Math.PI / 2; cone.position.y = 2.2; const g = group(floor, cone); g.position.y = y; g.move = t => { floor.rotation.z = t * .25; }; return g;
 }
 const sway = (g, t, x = .14, y = .24) => g.rotation.set(Math.sin(t * .31) * x, Math.cos(t * .26) * y, 0);
@@ -115,9 +119,9 @@ function mind() {
   const line = [], along = [], seed = [];
   places.forEach((p, i) => places.map((q, k) => [p.distanceToSquared(q), k]).sort((x, y) => x[0] - y[0]).slice(1, 5).forEach(([d, k]) => { if (k < i || d > .8) return; const q = places[k], s = rnd(); line.push(p.x, p.y, p.z, q.x, q.y, q.z); along.push(0, 1); seed.push(s, s); }));
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(line, 3)); geo.setAttribute('along', new THREE.Float32BufferAttribute(along, 1)); geo.setAttribute('seed', new THREE.Float32BufferAttribute(seed, 1));
-  const nerves = new THREE.LineSegments(geo, new THREE.ShaderMaterial({...ADD, uniforms: {t: {value: 0}, v: {value: 0}, a: {value: CYAN}, b: {value: ICE}},
+  const nerves = new THREE.LineSegments(geo, new THREE.ShaderMaterial({...ADD, uniforms: {thin: {value: 1}, t: {value: 0}, v: {value: 0}, a: {value: CYAN}, b: {value: ICE}},
     vertexShader: 'attribute float along, seed; varying float s, e; void main() { s = along; e = seed; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: 'uniform float t, v; uniform vec3 a, b; varying float s, e; void main() { float k = fract(t * (.35 + e * .5) + e * 17.) * 1.6 - .3, spark = exp(-abs(s - k) * 9.) * step(.55 - v * .5, fract(e * 57.)); gl_FragColor = vec4(a * (.13 + v * .16) + b * spark * (1.1 + v * 1.6), 1.); }'}));
+    fragmentShader: 'uniform float t, v, thin; uniform vec3 a, b; varying float s, e; void main() { float k = fract(t * (.35 + e * .5) + e * 17.) * 1.6 - .3, spark = exp(-abs(s - k) * 9.) * step(.55 - v * .5, fract(e * 57.)); gl_FragColor = vec4((a * (.13 + v * .16) + b * spark * (1.1 + v * 1.6)) * thin, 1.); }'}));
   const base = projector(CYAN), scan = group(arc(1.95, .012, 0, TAU, CYAN, .8), ...[0, 1, 2].map(i => arc(2.03, .05, i * TAU / 3, .7, PINK, .7))); scan.rotation.x = -Math.PI / 2; const brain = group(cloud, nerves); brain.scale.setScalar(1.18);
   return {group: group(brain, base, scan), move(t, v) { brain.rotation.set(.12, t * .32, 0); brain.position.y = .28 + Math.sin(t * .7) * .05; scan.position.y = .35 + Math.sin(t * .55) * 1.5; scan.rotation.z = t * .5; scan.scale.setScalar(1.12 + v * .12); base.move(t); }};
 }
@@ -143,13 +147,13 @@ function world() {
   for (let lon = 0; lon < 360; lon += 15) for (let lat = -75; lat < 75; lat += 5) pts.push(onGlobe(lon, lat, R * .995), onGlobe(lon, lat + 5, R * .995));
   net.geometry.setFromPoints(pts);
   const air = new THREE.Mesh(new THREE.SphereGeometry(R * 1.05, 64, 40), new THREE.ShaderMaterial({...ADD, uniforms: {t: {value: 0}, v: {value: 0}, a: {value: CYAN}}, vertexShader: 'varying vec3 n, e; void main() { vec4 m = modelViewMatrix * vec4(position, 1.); n = normalize(normalMatrix * normal); e = normalize(-m.xyz); gl_Position = projectionMatrix * m; }',
-    fragmentShader: 'uniform float v; uniform vec3 a; varying vec3 n, e; void main() { float f = pow(1. - max(0., dot(n, e)), 3.4); gl_FragColor = vec4(a * f * (.75 + v * .9), 1.); }'}));
+    fragmentShader: 'uniform float v; uniform vec3 a; varying vec3 n, e; void main() { float f = pow(max(0., 1. - max(0., dot(n, e))), 3.4); gl_FragColor = vec4(a * f * (.75 + v * .9), 1.); }'}));
   const CITY = [[-158, 21], [-118, 34], [-74, 41], [-0.1, 51.5], [2, 49], [31, 30], [55, 25], [77, 28], [104, 1], [121, 14], [140, 36], [151, -34], [-47, -23], [18, -34], [-99, 19], [37, 56]], flights = [];
   for (let i = 0; i < 16; i++) {
     const from = CITY[i], to = CITY[(i * 5 + 3) % 16], a = onGlobe(...from, R), b = onGlobe(...to, R), top = a.clone().add(b); if (top.length() < .3) continue; top.normalize().multiplyScalar(R + a.distanceTo(b) * .62);
     const path = new THREE.QuadraticBezierCurve3(a, top, b).getPoints(60), g = new THREE.BufferGeometry().setFromPoints(path); g.setAttribute('along', new THREE.Float32BufferAttribute(path.map((_, k) => k / 60), 1));
-    const l = new THREE.Line(g, new THREE.ShaderMaterial({...ADD, uniforms: {t: {value: 0}, v: {value: 0}, a: {value: i % 3 ? GOLD : ICE}, o: {value: rnd()}}, vertexShader: 'attribute float along; varying float s, f; void main() { s = along; vec4 m = modelViewMatrix * vec4(position, 1.); f = smoothstep(-10.6, -9., m.z); gl_Position = projectionMatrix * m; }',
-      fragmentShader: 'uniform float t, v, o; uniform vec3 a; varying float s, f; void main() { float k = fract(t * .22 + o) * 1.5 - .1, d = k - s; gl_FragColor = vec4(a * (.12 + v * .2 + step(0., d) * exp(-d * 7.) * 2.2) * f, 1.); }'}));
+    const l = new THREE.Line(g, new THREE.ShaderMaterial({...ADD, uniforms: {thin: {value: 1}, t: {value: 0}, v: {value: 0}, a: {value: i % 3 ? GOLD : ICE}, o: {value: rnd()}}, vertexShader: 'attribute float along; varying float s, f; void main() { s = along; vec4 m = modelViewMatrix * vec4(position, 1.); f = smoothstep(-10.6, -9., m.z); gl_Position = projectionMatrix * m; }',
+      fragmentShader: 'uniform float t, v, o, thin; uniform vec3 a; varying float s, f; void main() { float k = fract(t * .22 + o) * 1.5 - .1, d = k - s; gl_FragColor = vec4(a * (.12 + v * .2 + step(0., d) * exp(-d * 7.) * 2.2) * f * thin, 1.); }'}));
     const pin = glow(GOLD, .2); pin.position.copy(a); flights.push(l, pin);
   }
   const globe = group(ground, net, ...flights), d = dial(2.5), moons = [[2.06, .5, .3, .9, CYAN], [2.24, -.75, -.2, -.6, GOLD]].map(([r, x, y, s, color]) => { const spark = glow(color, .3); spark.position.x = r; const turn = group(arc(r, .008, 0, TAU, color, .45), arc(r - .02, .045, -.5, .5, color, .6), spark), tilt = group(turn); tilt.rotation.set(1.25 + x * .5, y, x); return {turn, tilt, s}; });
@@ -212,9 +216,9 @@ function helix() {
      if (position.x < .5) { vec2 c = extra.y < .5 ? one : two; float j = seed * 6.283, w = .075 * sqrt(extra.z); p = vec3(c.x + cos(j) * w, y + sin(j) * w, c.y + sin(j * 3.) * w); heat = scan * .8 + (extra.y < .5 ? 0. : .25); big = .8 + scan; }
      else { float s = extra.y; vec2 c = mix(one, two, s); p = vec3(c.x, y, c.y); float gap = smoothstep(.0, .04, abs(s - .5)); heat = step(.5, s) * .95; big = gap * (.75 + v * .6 + scan * .8); }`, CYAN, PINK);
   const mist = dots(900, (i, r) => { const a = r() * TAU, R = 1.2 + r() * 1.1; return [[Math.cos(a) * R, r() * 5 - 2.4, Math.sin(a) * R]]; }, 'p.y = mod(p.y + 2.4 + t * (.1 + seed * .25), 5.) - 2.4; heat = seed * .5; big = .3 + .5 * seed;', BLUE, ICE);
-  const scan = group(arc(1.42, .015, 0, TAU, ICE, .9), ...[0, 1, 2, 3].map(i => arc(1.5, .06, i * TAU / 4, .5, CYAN, .7)), new THREE.Mesh(new THREE.CircleGeometry(1.42, 64), light(CYAN, .06))); scan.rotation.x = -Math.PI / 2;
+  const scan = group(arc(1.42, .015, 0, TAU, ICE, .9), ...[0, 1, 2, 3].map(i => arc(1.5, .06, i * TAU / 4, .5, CYAN, .7)), new THREE.Mesh(new THREE.CircleGeometry(1.42, 160), light(CYAN, .06))); scan.rotation.x = -Math.PI / 2;
   const code = side => {                                             // the letters of the code running past
-    const c = document.createElement('canvas'), W = 96, H = 640; c.width = W; c.height = H; const pen = c.getContext('2d'), tex = new THREE.CanvasTexture(c), rnd = dice(side + 9), letters = Array.from({length: 27}, () => 'ACGT'[Math.floor(rnd() * 4)] + 'ACGT'[Math.floor(rnd() * 4)] + 'ACGT'[Math.floor(rnd() * 4)]);
+    const c = document.createElement('canvas'), W = 96, H = 640; c.width = W * 3; c.height = H * 3; const pen = c.getContext('2d'), tex = new THREE.CanvasTexture(c), rnd = dice(side + 9), letters = Array.from({length: 27}, () => 'ACGT'[Math.floor(rnd() * 4)] + 'ACGT'[Math.floor(rnd() * 4)] + 'ACGT'[Math.floor(rnd() * 4)]); pen.scale(3, 3); tex.anisotropy = 8;
     const o = new THREE.Mesh(new THREE.PlaneGeometry(.6, 4), new THREE.MeshBasicMaterial({map: tex, opacity: .85, ...ADD})); o.position.set(side * 2.25, 0, .3); o.rotation.y = -side * .5; let next = -1;
     o.move = t => { if (t < next && t > next - 1) return; next = t + .16; letters.push(letters.shift()); pen.fillStyle = '#000'; pen.fillRect(0, 0, W, H); pen.font = '600 19px Bahnschrift, Consolas, monospace'; letters.forEach((w, i) => { pen.fillStyle = i % 9 === 4 ? '#ff7ab8' : '#4fb9dc'; pen.globalAlpha = Math.sin((i + .5) / 27 * Math.PI); pen.fillText(w, 20, 20 + i * 23.7); }); tex.needsUpdate = true; };
     return o;
@@ -253,4 +257,4 @@ export const DESIGNS = [
   {id: 'helix', name: 'DNA', about: 'A double helix above a projector, scanned from end to end.', words: /\bd\.? ?n\.? ?a\b|\bhelix\b/i, bloom: bloom(.45), make: helix},
   {id: 'eye', name: 'Eye', about: 'A machine eye that looks about. The pupil opens with his voice.', words: /\beye\b|\biris\b/i, bloom: bloom(.3), make: eye},
 ];
-export const drive = (made, t, v, px) => { made.move(t, v); run(made.group, t, v, px); };
+export const drive = (made, t, v, px, thin) => { made.move(t, v); run(made.group, t, v, px, thin); };
