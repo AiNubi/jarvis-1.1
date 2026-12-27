@@ -17,6 +17,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import model
+import prefs
 import study
 from model import ModelError, claude, tools_of
 from studios import STUDIOS, Cancelled, StudioError
@@ -173,7 +174,7 @@ class Camera:
     def start(self, subject, vertical=False, context="", link="", studio_id=""):
         found = study.LINK.match(str(link or "").strip())
         link = found.group(0).rstrip(".,;)") if found else ""
-        subject, named = str(subject or "").strip()[:500], studio_id if studio_id in (*STUDIOS, "higgsfield") else ""
+        subject, named = str(subject or "").strip()[:prefs.LONG], studio_id if studio_id in (*STUDIOS, "higgsfield") else ""
         said = None if named else NAMED.search(subject)
         if said:                                                     # "... with minimax": this film only
             named = said["name"].lower().replace(" ", "").replace("hailuo", "minimax")

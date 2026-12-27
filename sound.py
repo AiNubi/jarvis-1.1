@@ -16,7 +16,7 @@ import cinema
 import local
 import model
 import prefs
-from model import ModelError, claude, tools_of
+from model import ModelError, claude, text_of, tools_of
 from studios import STUDIOS, Cancelled, Ltx, StudioError, node
 
 VOICES = [("bm_george", "George, British man"), ("bm_fable", "Fable, British man, storyteller"), ("am_michael", "Michael, American man"), ("am_puck", "Puck, American man, lively"),
@@ -32,7 +32,7 @@ SUNG = "original words that fit about {n} seconds, simple and singable, with sec
 _s = {"type": "string"}
 TOOL = [{"name": "music", "description": "The finished plan.", "input_schema": {"type": "object", "required": ["title", "tags", "lyrics", "bpm", "key"], "properties": {"title": _s, "tags": _s, "lyrics": _s, "bpm": {"type": "integer"}, "key": _s}}}]
 HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-LIMIT, TEXT = 15 * 60, 20000
+LIMIT, TEXT, SONG = 15 * 60, 20000, 4000
 HERE, PYTHON = Path(__file__).resolve().parent, "env/Scripts/python.exe"
 MOSS = [PYTHON, "code/moss_soundeffect_v2/pipeline_moss_soundeffect.py", "model/transformer/diffusion_pytorch_model.safetensors", "model/text_encoder/model-00001-of-00002.safetensors", "model/text_encoder/model-00002-of-00002.safetensors", "model/vae/vae_128d_48k.pth"]
 TYPES = {"mp3": "audio/mpeg", "wav": "audio/wav"}
@@ -135,6 +135,23 @@ def effect(job, text, secs, out):
            "The sound effect took more than fifteen minutes, sir, so I have stopped it.", "The sound effect did not come out, sir.")
 
 
+def sung(words):
+    """The words one song can hold, ended at a whole line."""
+    words = str(words or "").strip()
+    return words if len(words) <= SONG else words[:SONG].rsplit("\n", 1)[0].strip()
+
+
+def brief(text):
+    """The effect engine reads about two hundred words. A longer wish is told to it in one sentence."""
+    if len(text) <= 800:
+        return text
+    try:
+        said = prefs.line(text_of(claude("Say in ONE plain English sentence of at most 40 words which sound is described. Only that sentence.", [{"role": "user", "content": text}], max_tokens=200)), 400)
+    except ModelError:
+        said = ""
+    return said or text[:800]
+
+
 class Sound:
     def __init__(self, core, lab):
         self.core, self.lab, self.dir = core, lab, lab.dir() / "sounds"
@@ -151,7 +168,7 @@ class Sound:
         return sorted((s for s in got if s.get("ext") in TYPES and re.fullmatch(r"[0-9a-f]{12}", str(s.get("id"))) and self.path(s["id"], s["ext"]).exists()), key=lambda s: -s["at"])
 
     def compose(self, kind, idea, secs, lyrics):
-        plan = {"title": idea, "tags": idea, "lyrics": lyrics or "[Instrumental]", "bpm": 110, "key": "C major", "seconds": secs}
+        plan = {"title": idea[:60], "tags": idea[:700], "lyrics": lyrics or "[Instrumental]", "bpm": 110, "key": "C major", "seconds": secs}
         want = "exactly [Instrumental]" if kind == "music" else "leave this empty; the user has written the words" if lyrics else SUNG.format(n=secs)
         try:
             calls = tools_of(claude(COMPOSER.format(lyrics=want), [{"role": "user", "content": f"The {NAMES[kind]}: {idea}\nLength: {secs} seconds" + (f"\nThe user's words:\n{lyrics}" if lyrics else "")}], tools=TOOL, max_tokens=2500))
@@ -162,7 +179,7 @@ class Sound:
             plan["lyrics"] = str(got.get("lyrics") or "").strip()[:4000]
             if len(plan["lyrics"]) < 20:
                 raise StudioError("The words of the song did not come out, sir. Ask me again, or write your own words.")
-        plan["title"], plan["tags"] = prefs.line(got.get("title"), 60) or idea[:60], prefs.line(got.get("tags"), 700) or idea
+        plan["title"], plan["tags"] = prefs.line(got.get("title"), 60) or idea[:60], prefs.line(got.get("tags"), 700) or idea[:700]
         if kind == "music":
             plan["tags"] += ", instrumental, no vocals"
         if isinstance(got.get("bpm"), (int, float)):
@@ -178,7 +195,7 @@ class Sound:
         text = str(body.get("text") or "").replace("\r", "").strip()
         if not text:
             return {"ok": False, "say": "What shall I read, sir?" if kind == "voice" else f"What should the {NAMES[kind]} be like, sir?"}
-        if len(text) > (TEXT if kind == "voice" else 1000):
+        if len(text) > (TEXT if kind == "voice" else prefs.LONG):
             return {"ok": False, "say": "That is too long for one piece, sir. Give it to me in parts."}
         if missing(kind):
             return {"ok": False, "say": f"The files for the {NAMES[kind]} are not on this PC yet, sir. Press Health check to see which."}
@@ -189,7 +206,8 @@ class Sound:
             job = cam.job = {"id": uuid.uuid4().hex[:12], "status": "running", "step": 0, "steps": ["Reading it aloud"] if kind == "voice" else ["Making room on the graphics card", "Making the sound"] if kind == "effect" else ["Planning it", "Waking the local studio", "Making the sound"], "lead": 0, "studio": "ltx",
                              "title": prefs.line(body.get("title") or text, 60), "still": False, "say": "", "note": "", "film": None, "at": time.time(), "stop": False, "cancel_url": None, "model": None, "sound": kind}
         threading.Thread(target=self.run, args=(cam, job, kind, text, dict(body)), daemon=True).start()
-        return {"ok": True, "job": job["id"], "say": f"Making the {NAMES[kind]}, sir."}
+        cut = kind == "song" and len(str(body.get("lyrics") or "").strip()) > SONG
+        return {"ok": True, "job": job["id"], "say": f"Making the {NAMES[kind]}, sir." + (" Your words are more than one song can hold, so I sing the first part." if cut else "")}
 
     def run(self, cam, job, kind, text, body):
         try:
@@ -202,10 +220,10 @@ class Sound:
                 speak(job, text, voice, speed, self.path(job["id"], "wav"))
             elif kind == "effect":
                 rec.update(ext="wav", seconds=length(kind, body.get("seconds"), text))
-                effect(job, text, rec["seconds"], self.path(job["id"], "wav"))
+                effect(job, brief(text), rec["seconds"], self.path(job["id"], "wav"))
             else:
                 secs = length(kind, body.get("seconds"), text)
-                plan = self.compose(kind, text, secs, str(body.get("lyrics") or "").strip()[:4000])
+                plan = self.compose(kind, text, secs, sung(body.get("lyrics")))
                 if job["stop"]:
                     raise Cancelled
                 rec.update(seconds=secs, lyrics=plan["lyrics"] if kind == "song" else "", title=plan.get("title") or rec["title"])

@@ -28,6 +28,7 @@ import build
 import local
 import memory
 import model
+import prefs
 from model import ModelError, claude, text_of
 
 HOST, PORT = "127.0.0.1", 4700
@@ -177,12 +178,23 @@ def adult_chat(brain, message, session):
     if ADULT_PRIVATE.match(message):
         return {"answer": "I cannot see your records in adult mode, sir, and I will not guess. Say: adult mode off, and ask me again.", "nodes": [], "model": None}
     with brain.lock:
-        past = list(brain.history.get(key, []))
+        past = recent(brain.history.get(key, []))
     reply = local.claude(system_prefix(name) + "\n\n" + ADULT_RULES, past + [{"role": "user", "content": message}], name=name)
     answer = text_of(reply) or "I lost my train of thought, sir. Would you ask me again?"
     with brain.lock:
         brain.history[key] = (past + [{"role": "user", "content": message}, {"role": "assistant", "content": answer}])[-12:]
     return {"answer": answer, "nodes": [], "model": reply.get("model")}
+
+
+def recent(past, room=24000):
+    """The end of the conversation that still fits beside the notes: long texts must not push the question out of his mind."""
+    kept = []
+    for m in reversed(past):
+        room -= len(m["content"])
+        if room < 0:
+            break
+        kept.insert(0, m)
+    return kept[1:] if kept and kept[0]["role"] == "assistant" else kept
 
 
 def chat(brain, message, session="default"):
@@ -201,7 +213,7 @@ def chat(brain, message, session="default"):
         model_id = model.section("model").get("model")
         found = brain.search(message)
         with brain.lock:
-            past = list(brain.history.get(session, []))
+            past = recent(brain.history.get(session, []))
             if len(found) < 3:                                   # a follow-up such as "and when does it renew?"
                 before = " ".join(m["content"] for m in past[-4:] if m["role"] == "user")
                 found += [i for i in brain.search(message + " " + before) if i not in found]
@@ -245,6 +257,7 @@ def make_server(brain=None, port=PORT, modules=None):
     core = Core(brain)
     if modules is None:
         import briefing
+        import edits
         import browser
         import ears
         import finder
@@ -253,7 +266,6 @@ def make_server(brain=None, port=PORT, modules=None):
         import menu
         import news
         import phone
-        import prefs
         import recorder
         import remind
         import sculpt
@@ -275,6 +287,7 @@ def make_server(brain=None, port=PORT, modules=None):
         modules["/record/"] = modules["/update/"].recorder = recorder.Recorder(lab)
         modules["/web/"] = web = browser.Browser()
         modules["/voice/"] = voice.Voice()
+        modules["/edits/"] = edits.Edits()
         modules["/vitals/"] = vitals.Vitals()
         modules["/ears/"] = ears.Ears()
         hands.browser = web.tab
@@ -344,7 +357,7 @@ def make_server(brain=None, port=PORT, modules=None):
 
         def post(self, path, body):
             if path == "/chat":
-                message = str(body.get("message") or "").strip()[:4000]
+                message = str(body.get("message") or "").strip()[:prefs.LONG]
                 if not message:
                     return self.json({"answer": "I did not catch a question.", "nodes": [], "model": None, "error": "empty"})
                 return self.json(chat(brain, message, str(body.get("session") or "default")[:80]))

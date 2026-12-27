@@ -139,3 +139,10 @@ button:focus-visible,summary:focus-visible,a:focus-visible,.bare #frame button:h
 #sheet .rec-row{grid-template-columns:1fr 1fr}
 @keyframes rec-pulse{50%{opacity:.4}}
 @media (prefers-reduced-motion:reduce){#sheet button.neon .sign{animation:none!important}#sheet button.neon{transition:none}}
+/* the microphone in every box to type in */
+.typed{display:block;position:relative;flex:1;width:100%;min-width:0}.typed:has(>[hidden]){display:none}#sheet .typed>:is(textarea,input){padding-right:40px}
+#sheet .typed>button.dictate{position:absolute;right:5px;top:4px;width:29px;height:29px;margin:0;padding:0;display:grid;place-items:center;border:1px solid transparent;border-radius:50%;background:none;color:inherit;opacity:.75;box-shadow:none}
+#sheet .typed>button.dictate:is(:hover,:focus-visible){opacity:1;border-color:currentColor}
+#sheet .typed>button.dictate[aria-pressed=true]{opacity:1;background:#e1121f;color:#fff;animation:dictate 1.4s ease-in-out infinite}
+#sheet .typed>.names{padding-right:60px;background-position:right 42px center!important}
+@keyframes dictate{50%{box-shadow:0 0 0 6px #e1121f55}}@media (prefers-reduced-motion:reduce){#sheet .typed>button.dictate{animation:none!important}}

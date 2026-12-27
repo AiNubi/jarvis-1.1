@@ -9,6 +9,7 @@ import threading
 import urllib.parse
 
 import build
+import prefs
 
 FILE = build.ROOT / "contacts.json"
 EMERGENCY = {"911", "112", "999", "000", "111", "110", "118", "119"}
@@ -53,6 +54,9 @@ def dial(num):
     os.startfile("tel:" + num)                                       # Windows opens Phone Link with the number typed in
 
 
+HANDED = 1000                                                        # letters: Windows passes no longer message on to Phone Link
+
+
 def draft(num, message):
     os.startfile("sms:" + num + "?body=" + urllib.parse.quote(message, safe=""))   # Phone Link opens at a message to that number
 
@@ -90,15 +94,17 @@ class Phone:
 
     def text(self, who, message):
         num, name, wrong = self.look_up(who)
-        message = str(message or "").strip()[:1000]
+        message = str(message or "").strip()[:prefs.LONG]
         if wrong:
             return {**wrong, "who": _name(who), "message": message}
         if not message:
             return {"ok": False, "who": name or num, "message": "", "say": f"What should I say to {name or 'them'}, sir?"}
         try:
-            draft(num, message)
+            draft(num, message if len(message) <= HANDED else "")
         except OSError:
             return {"ok": False, "who": name or num, "message": message, "say": "Windows has no app for text messages, sir. Set up Phone Link first."}
+        if len(message) > HANDED:
+            return {"ok": True, "who": name or num, "message": message, "say": f"That message is too long to hand over, sir. I have opened {name or 'that number'} in Phone Link: press Copy message here, and paste it there."}
         return {"ok": True, "who": name or num, "message": message, "say": f"Your message to {name or 'that number'} is ready in Phone Link, sir. Check it and press Send there."}
 
     def call(self, who):

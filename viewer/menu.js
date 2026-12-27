@@ -170,7 +170,7 @@ const DRAW = {
   },
   texts() {
     const note = hint(draft.say || ''), who = el('input', {type: 'text', placeholder: 'Name or number', value: draft.who || ''}), names = named(who);
-    const what = el('textarea', {rows: 4, placeholder: 'I am running ten minutes late', value: draft.message || '', maxLength: 1000});
+    const what = el('textarea', {rows: 4, placeholder: 'I am running ten minutes late', value: draft.message || '', maxLength: 12000});
     note.setAttribute('role', 'status'); who.setAttribute('aria-label', 'Who to text'); what.setAttribute('aria-label', 'Message'); draft = {};
     get('/phone/people').then(r => names((r?.people || []).map(p => p.name)));
     const copy = el('button', {type: 'button', textContent: 'Copy message', onclick: async () => { try { await navigator.clipboard.writeText(what.value); note.textContent = 'Copied. Paste it into Phone Link.'; } catch { what.select(); note.textContent = 'Press Ctrl+C to copy it.'; } }});
@@ -188,7 +188,7 @@ const DRAW = {
     const label = () => { const s = state.studios.find(s => s.id === studio); go.textContent = s?.free ? 'Make the film, free' : `Make the film, ${s?.price || 'paid'}`; };
     f.insertBefore(choices('Film model', state.studios, studio, o => { studio = o.id; label(); }), go);
     f.insertBefore(el('label', {className: 'tick'}, tall, 'Vertical, for a phone'), go); label();
-    return [f, hint('For VideoExpress, open the Web studio page.')];
+    return [f, hint('For VideoExpress, open the Web studio page. It is optional and needs its own paid subscription or licence.')];
   },
   library() {
     if (!state.films.length) return [hint('No films yet. Make one from \u201cMake a film\u201d.')];

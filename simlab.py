@@ -13,6 +13,7 @@ from pathlib import Path
 
 import cinema
 import model
+import prefs
 from model import ModelError, claude, stream, text_of, tools_of
 
 THREE_VERSION = "0.188.0"
@@ -455,7 +456,7 @@ class Lab:
         return {"kind": "job", "job": self.start_build(q)["id"]}
 
     def ask(self, body):
-        q = str(body.get("q") or "").strip()[:4000]
+        q = str(body.get("q") or "").strip()[:prefs.LONG]
         if not q:
             return {"kind": "answer", "say": "I did not catch that, sir."}
         rec = self.get(body.get("id"))

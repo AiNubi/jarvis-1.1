@@ -16,6 +16,8 @@ Jarvis is a personal assistant that floats on the Windows desktop as a moving ho
 | Holograms | Eight to choose from, each with a live sample: Voice core, Reactor, Mind, World, Hypercube, Black hole, DNA and Eye. | "Show me the holograms", "next hologram", "switch to the black hole" |
 | Hide the menu | The menu, or every button, can be hidden and brought back. F2 and Shift+F2 do the same. | "Hide the menu", "hide everything", "show everything" |
 | Sound studio | Music, songs, sound effects and narration in eight voices. | "Make music for a bedtime story" |
+| Typing for you | On every page with a box to type in: press its small microphone and talk, and he writes your words there. | "Type a shy dragon", "type Ana in the name box", "new line", "delete that", "send it", "done" |
+| Changing what he typed | Erases, replaces, adds, undoes and rewrites the words in the box when you ask. | "Delete the last word", "change dragon to whale", "add blue after shy", "undo", "fix the spelling", "make it shorter" |
 | Recorder | Records the screen, your voice, or both. | "Record my voice" |
 | Make a film | Short films from a description, or in the style of a video link you paste. | "Make a cinematic film of a lighthouse in a storm" |
 | YouTube | Views of your channels, and ideas for new videos. | "Give me video ideas" |
@@ -177,6 +179,7 @@ $link.Save()
 - Jarvis allows the microphone for his own page by himself. If Chrome still asks, I click Allow.
 - Phone calls and texts: I pair my phone in Windows Phone Link.
 - Morning briefing: I enter my city and calendar address on its menu page.
+- SimpliGen, VideoExpress, CloneVoice and Artistly are optional and not part of Jarvis. Each needs its own paid subscription or licence before it works with him; everything else works without them.
 - Web studio: I sign in to CloneVoice, Artistly and VideoExpress myself.
 - Later upgrades: Menu, Settings, "Check for upgrades".
 

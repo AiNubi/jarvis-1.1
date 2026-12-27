@@ -126,3 +126,4 @@ body:not([data-skin=original]) .samples button b{color:var(--ink);text-transform
 @media(prefers-reduced-motion:reduce){.rail i,.ring .fill{transition:none}}
 #sheet>button+button{margin-left:8px}
 body:not([data-skin=original]) #frame button:nth-child(3){font-size:18px;letter-spacing:0;padding:0}
+body:not([data-skin=original]) #sheet .typed>button.dictate{color:var(--c1)}body:not([data-skin=original]) #sheet .typed>button.dictate[aria-pressed=true]{background:var(--c1);color:var(--deep);opacity:1}

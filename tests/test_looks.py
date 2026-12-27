@@ -32,7 +32,7 @@ def interfaces():
                 if i != "original":
                     eq((size, i, p.js(box)), (size, i, []))
                     # one kind of key everywhere: in a page, beside the typing line and in the corner
-                    kinds = p.js("['#sheet button:not(.x,.go)', '#clean', '#menu-open'].map(q => { const s = getComputedStyle(document.querySelector(q)); return [s.borderTopLeftRadius, s.borderTopRightRadius, s.cornerTopLeftShape, s.fontFamily, s.textTransform, s.borderTopWidth].join() })")
+                    kinds = p.js("['#sheet button:not(.x,.go,.dictate)', '#clean', '#menu-open'].map(q => { const s = getComputedStyle(document.querySelector(q)); return [s.borderTopLeftRadius, s.borderTopRightRadius, s.cornerTopLeftShape, s.fontFamily, s.textTransform, s.borderTopWidth].join() })")
                     eq((i, len(set(kinds))), (i, 1)), looks_.add(kinds[0])
                 eq(p.js("[...document.querySelectorAll('#menu button')].map(b => b.dataset.page).sort()"), entries)
         eq(len(looks_), 8)                                           # and no two alike
@@ -65,6 +65,127 @@ def interfaces():
     w.post("/window/shape", {"shapes": []})
 
 
+def types():
+    """He writes what you say into the boxes on the menu pages, and only there."""
+    w = World(lambda body: "NOTES: none\nA cloud, sir.")
+    with study._chrome()(1280, 800) as c:
+        p = c.page(w.url + "/?mute=1", "window.CHROME_EARS = true; window.__on = 0; window.webkitSpeechRecognition = window.SpeechRecognition = class { start() { __on++; window.__rec = this; this.onaudiostart?.(); } stop() { __on = 0; this.onend?.(); } }; navigator.mediaDevices && (navigator.mediaDevices.getUserMedia = async () => { throw new Error('none'); });")
+        p.until("!!(window.Typing && window.Skins && window.Icons3D)", 40)
+        p.js("window.__asked = []; const real = ask; ask = (t, ...r) => { __asked.push(t); return real(t, ...r); }; window.heard = t => __rec.onresult({resultIndex: 0, results: [Object.assign([{transcript: t}], {isFinal: true})]}); 0")
+        for page in p.js("[...document.querySelectorAll('#menu button')].map(b => b.dataset.page)"):      # every box on every page has one; a password never does
+            p.js(f"Menu.open('{page}'); 0"), p.until(f"Menu.state.page === '{page}' && !document.querySelector('#sheet').hidden"), time.sleep(.12)
+            eq((page, p.js("[...document.querySelectorAll('#sheet textarea, #sheet input[type=text]')].filter(b => !b.parentNode.querySelector('.dictate')).length + document.querySelectorAll('#sheet [type=password] ~ .dictate').length")), (page, 0))
+        def hear(t):
+            p.js(f"heard({json.dumps(t)}); 0"), time.sleep(.95)
+        value = lambda q="#sheet textarea": p.js(f"document.querySelector({json.dumps(q)}).value")
+        p.js("Menu.open('story'); 0"), p.until("Menu.state.page === 'story' && document.querySelector('#sheet h2').textContent === 'Story studio' && !!document.querySelector('#sheet .dictate')"), eq(p.js("document.activeElement.tagName"), "TEXTAREA")
+        p.js("document.querySelector('#sheet .dictate').click(); 0"), p.until("Typing.on && __on > 0")
+        hear("A shy dragon who learns to sing."), eq(value(), "A shy dragon who learns to sing.")
+        hear("He is green."), eq(value(), "A shy dragon who learns to sing. He is green.")
+        hear("Delete that."), eq(value(), "A shy dragon who learns to sing."), eq(p.js("[Typing.on, __asked.length]"), [True, 0])
+        hear("Clear the box."), eq(value(), ""), hear("New one."), hear("New line."), hear("Second."), eq(value(), "New one.\nSecond.")
+        hear("Done."), eq(p.js("[Typing.on, Ears.on, __asked.length]"), [False, False, 0])
+        p.js("document.querySelector('#sheet .dictate').click(); 0"), p.until("Typing.on && Ears.on"), hear("Jarvis, what time is it?"), eq(p.js("[Typing.on, __asked.length]"), [False, 1]), eq(value(), "New one.\nSecond.")
+        p.js("Menu.open('phone'); 0"), p.until("Menu.state.page === 'phone'"), time.sleep(.5)
+        def ask_(t):
+            p.js(f"ask({json.dumps(t)}); 0"), time.sleep(.2)
+        ask_("type Ana in the name box"), eq(value("#sheet input[placeholder=Name]"), "Ana")
+        p.js("Typing.begin(document.querySelector('#sheet input[placeholder=Number]')); 0"), p.until("Typing.on && Ears.on"), hear("Five five five, zero one double two."), eq(value("#sheet input[placeholder=Number]"), "5550122")
+        p.js("Menu.shut(); 0"), p.until("!Typing.on && !Ears.on")          # the page closes: he stops listening
+        p.js("Menu.open('web'); 0"), p.until("Menu.state.page === 'web'"), time.sleep(.5)
+        ask_("type canva dot com slash home"), eq(value("#sheet input"), "canva.com/home")
+        p.js("Menu.open('story'); 0"), p.until("Menu.state.page === 'story'"), time.sleep(.5), p.js("Typing.begin(document.querySelector('#sheet textarea')); 0"), p.until("Typing.on && Ears.on")
+        p.js("window.__sent = 0; document.querySelector('#sheet form').addEventListener('submit', e => { e.preventDefault(); e.stopImmediatePropagation(); __sent++; }, true); 0")
+        hear("A lost whale."), hear("Send it."), eq(p.js("[__sent, Typing.on]"), [1, False])
+        eq(p.errors, [])
+
+
+def edits():
+    """He changes and erases what stands in the box when you ask, by voice and typed; undo brings it back; other words are still written down."""
+    w = World(lambda body: "The kind whale sings at night." if "You edit a text" in json.dumps(body["system"]) else "NOTES: none\nA cloud, sir.")
+    with study._chrome()(1280, 800) as c:
+        p = c.page(w.url + "/?mute=1", "window.CHROME_EARS = true; window.webkitSpeechRecognition = window.SpeechRecognition = class { start() { window.__rec = this; this.onaudiostart?.(); } stop() { this.onend?.(); } }; navigator.mediaDevices && (navigator.mediaDevices.getUserMedia = async () => { throw new Error('none'); });")
+        p.until("!!(window.Typing && window.Skins && window.Icons3D)", 40)
+        p.js("Menu.open('story'); 0"), p.until("document.querySelector('#sheet h2')?.textContent === 'Story studio' && !!document.querySelector('#sheet .dictate')")
+        p.js("window.T = document.querySelector('#sheet textarea'); Typing.begin(T); 0"), p.until("Typing.on && !!window.__rec")
+        def after(start, order):
+            return p.js(f"T.value = {json.dumps(start)}; Typing.hear({json.dumps(order)}); T.value")
+        S = "A shy dragon sings. The dragon is green, and he loves the sea."
+        for order, want in (
+                ("Delete the last word.", "A shy dragon sings. The dragon is green, and he loves the"), ("Erase the last three words.", "A shy dragon sings. The dragon is green, and he"),
+                ("Delete the last sentence.", "A shy dragon sings."), ("Change dragon to whale.", "A shy dragon sings. The whale is green, and he loves the sea."),
+                ("Replace all dragon with whale", "A shy whale sings. The whale is green, and he loves the sea."), ("Change shy to brave, please.", "A brave dragon sings. The dragon is green, and he loves the sea."),
+                ("Delete the word green", "A shy dragon sings. The dragon is, and he loves the sea."), ("Remove and he loves the sea.", "A shy dragon sings. The dragon is green,."),
+                ("Add blue after shy.", "A shy blue dragon sings. The dragon is green, and he loves the sea."), ("Insert very before green", "A shy dragon sings. The dragon is very green, and he loves the sea."),
+                ("Add Hello at the beginning", "Hello " + S), ("Capitalize shy dragon", "A Shy Dragon sings. The dragon is green, and he loves the sea."), ("Clear the box", ""),
+                ("Change the word elephant to mouse", S), ("Remove the hats and they laugh.", S + " Remove the hats and they laugh."), ("He may change his mind.", S + " He may change his mind.")):
+            eq((order, after(S, order)), (order, want))
+        eq(after("One.\nTwo.\nThree.", "Delete the last line"), "One.\nTwo.")
+        after(S, "Change dragon to whale"), eq(p.js("Typing.hear('Undo that.'); T.value"), S), eq(p.js("Typing.hear('Redo'); T.value"), S.replace("The dragon", "The whale"))
+        p.js(f"T.value = {json.dumps(S)}; Typing.hear('Make it shorter and kinder.'); 0"), p.until("T.value === 'The kind whale sings at night.'", 10)
+        assert "Make it shorter and kinder" in json.dumps(w.claude.seen[-1]["messages"]) and "loves the sea" in json.dumps(w.claude.seen[-1]["messages"])
+        eq(p.js("Typing.hear('Undo'); T.value"), S), assert_on(p)
+        p.js("Typing.end(); T.value = 'A red kite.'; window.__asked = 0; 0")                                   # the same without the microphone, in the line below
+        def ask(t):
+            p.js(f"ask({json.dumps(t)}); 0"), time.sleep(.3)
+            return p.js("T.value")
+        eq((ask("change red to blue"), ask("delete the last word"), ask("undo")), ("A blue kite.", "A blue", "A blue kite."))
+        n = len(w.claude.seen); ask("make a wish list for my garden"), ask("what is the moon"), time.sleep(.5)
+        eq(p.js("T.isConnected ? T.value : 'closed'") in ("A blue kite.", "closed"), True); assert len(w.claude.seen) > n
+        p.js("Menu.open('sims'); 0"), time.sleep(.5), p.js("window.T = document.querySelector('#sheet textarea'); Typing.begin(T); 0"), eq(after("a red kite", "change red to blue"), "a blue kite")
+        eq(p.errors, [])
+    assert not w.post("/edits/change", {"text": "", "order": "x"})["ok"]
+
+
+def assert_on(p):
+    assert p.js("Typing.on"), "he goes on typing after a change"
+
+
+def long():
+    """Ten thousand letters fit into every large box, and all of them arrive where they are used."""
+    text = ("A small lighthouse helps a lost whale find its way home through the storm. " * 140)[:9990] + " THE END."
+    assert len(text) >= 9999
+    w = World(lambda body: "NOTES: none\nA cloud, sir.")
+    last = lambda: json.dumps(w.claude.seen[-1]["messages"])
+    w.post("/chat", {"message": text, "session": "l"}), check_in(last())
+    for _ in range(5):
+        w.post("/chat", {"message": text, "session": "l"})
+    assert last().count("THE END.") <= 4 and w.claude.seen[-1]["messages"][0]["role"] == "user"      # older long texts make room
+    r = w.post("/remember", {"text": text}); assert r["ok"], r
+    w.post("/story/write", {"idea": text, "scenes": 2}), check_in(last())
+    w.post("/sim/ask", {"q": text, "session": "l"}), check_in(last())
+    before = len(w.claude.seen); w.post("/sculpt/ask", {"q": text, "session": "l"}); assert len(w.claude.seen) > before; check_in(last())
+    assert "THE END" in w.post("/hands/ask", {"task": text})["say"]
+    import phone
+    import sound
+    sent, real, file = [], (phone.draft, phone.os.startfile), phone.FILE
+    try:
+        phone.FILE, phone.draft = w.tmp / "contacts.json", lambda n, m: sent.append((n, m))
+        r = w.post("/phone/text", {"who": "555 0100", "message": text}); assert r["ok"] and r["message"].endswith("THE END.") and "Copy message" in r["say"] and sent[-1][1] == "", (r["say"], sent)
+        w.post("/phone/text", {"who": "555 0100", "message": "Short."}), eq(sent[-1][1], "Short.")
+    finally:
+        (phone.draft, phone.os.startfile), phone.FILE = real, file
+    assert sound.TEXT >= 10000 and 3900 < len(sound.sung("la la la\n" * 1100)) <= sound.SONG and len(sound.brief(text)) <= 800
+    with study._chrome()(1280, 800) as c:
+        p = c.page(w.url + "/?mute=1")
+        p.until("!!(window.Typing && window.Skins && window.Icons3D)", 40)
+        n = 0
+        for page in p.js("[...document.querySelectorAll('#menu button')].map(b => b.dataset.page)"):
+            p.js(f"Menu.open('{page}'); 0"), p.until(f"Menu.state.page === '{page}' && !document.querySelector('#sheet').hidden"), time.sleep(.12)
+            got = p.js(f"[...document.querySelectorAll('#sheet textarea')].map(b => {{ Typing.put(b, {json.dumps(text)}); return b.value.length }})"); n += len(got)
+            assert all(x == len(text) for x in got), (page, got)
+        assert n >= 6, n
+        p.js(f"window.__t = performance.now(); document.querySelector('#say').value = {json.dumps(text)}; document.querySelector('#bar').requestSubmit(); 0"), p.until("document.querySelector('#answer').textContent.includes('cloud')", 15), check_in(last())
+        eq(p.errors, [])
+
+
+def check_in(seen):
+    assert "THE END." in seen, seen[-300:]
+
+
 if __name__ == "__main__":
     check("INTERFACES nine to change into by hand or voice, each keeps every page, stays on the screen and is remembered; the displays show real numbers", interfaces)
+    check("TYPING every box on the menu pages can be spoken into; orders stay orders; passwords are left alone", types)
+    check("EDITS he changes, erases and undoes what stands in a box when asked, and still writes down everything else", edits)
+    check("LONG ten thousand letters fit into every large box and arrive whole", long)
     done()

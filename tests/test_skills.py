@@ -406,7 +406,7 @@ def main():
             while w.get("/sound/state")["job"]["status"] == "running" and time.time() < end:
                 time.sleep(.03)
             eq((w.get("/sound/state")["job"]["status"], len(w.get("/sound/state")["sounds"])), ("stopped", 5))
-            for bad in ({"kind": "x", "text": "a"}, {"kind": "song", "text": " "}, {"kind": "effect", "text": "a" * 1001}):
+            for bad in ({"kind": "x", "text": "a"}, {"kind": "song", "text": " "}, {"kind": "effect", "text": "a" * 12001}):
                 assert not w.post("/sound/make", bad)["ok"]
             sound.missing = lambda kind: ["model"]
             assert "not on this PC" in w.post("/sound/make", {"kind": "music", "text": "a"})["say"]
@@ -472,7 +472,7 @@ def main():
 
             def lists():                                              # they stay open whatever happens to the window, until something is chosen
                 page = lambda x: (p.js(f"Menu.open('{x}'); 0"), p.until(f"Menu.state.page === '{x}' && !!document.querySelector('#sheet h2')"))
-                spot = lambda sel: p.js(f"(e => {{ e.scrollIntoView({{block: 'nearest'}}); const r = e.getBoundingClientRect(); return [r.right - 14, r.y + r.height / 2] }})({sel})")
+                spot = lambda sel: p.js(f"(e => {{ e.scrollIntoView({{block: 'nearest'}}); const r = e.getBoundingClientRect(); return [r.right - (e.closest('.typed') ? 48 : 14), r.y + r.height / 2] }})({sel})")
                 shown = "document.querySelectorAll('#sheet .drop button').length"
                 page("finder"), p.until("document.querySelector('.names').names.length === 3")
                 eq(p.js(shown), 0)                                   # not in the way before it is asked for

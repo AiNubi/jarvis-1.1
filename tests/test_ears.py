@@ -83,8 +83,36 @@ def page():
         eq(p.js("[Ears.rec.on, Ears.rec.busy, !!Mic.track]"), [False, False, False])
 
 
+def typing():
+    quiet = lambda s: np.zeros(int(16000 * s))
+    x = np.concatenate([quiet(9), speech("A lighthouse who helps a lost whale."), quiet(3), speech("Done", "bf_emma"), quiet(60)])
+    path = os.path.join(tempfile.mkdtemp(prefix="jarvis-test-"), "mic.wav")
+    with wave.open(path, "wb") as f:
+        f.setnchannels(1), f.setsampwidth(2), f.setframerate(16000), f.writeframes((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())
+    real = cdp.subprocess.Popen
+    more = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", f"--use-file-for-fake-audio-capture={path}%noloop", "--autoplay-policy=no-user-gesture-required", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"]
+    cdp.subprocess.Popen = lambda a, *k, **o: real([*a[:-1], *more, a[-1]], *k, **o)
+    try:
+        c = cdp.Chrome()
+    finally:
+        cdp.subprocess.Popen = real
+    with c:
+        p = c.page(w.url + "/", SPEECH_STUB)
+        p.until("!!(window.Menu && window.Typing && window.Hologram)", 40)
+        p.click(640, 300)
+        p.js("window.__asked = []; const real = ask; ask = (t, ...r) => { __asked.push(t); return real(t, ...r); }; Menu.open('story'); 0")
+        p.until("document.querySelector('#sheet h2')?.textContent === 'Story studio' && !!document.querySelector('#sheet .dictate')")
+        p.js("document.querySelector('#sheet .dictate').click(); 0")
+        p.until("Typing.on && Ears.own"), p.until("document.querySelector('#sheet textarea').value.length > 20", 30)
+        got = p.js("document.querySelector('#sheet textarea').value").lower().strip(".")
+        assert "lighthouse who helps a lost whale" in got, got
+        p.until("!Typing.on && !Ears.on", 20)                          # "done"
+        eq((p.js("__asked"), p.js("document.querySelector('#sheet textarea').value").lower().strip(".")), ([], got))
+
+
 check("EARS drops film subtitles and stutters", tidy)
 if HAVE:
     check("EARS turns speech into text on this PC, and noise into nothing", server)
     check("EARS hears a question and an order through the page, with no internet and without Google", page)
+    check("EARS writes what you say into a box on a menu page", typing)
 done()

@@ -53,7 +53,7 @@ add('finder', 'Files and apps', svg.finder, () => {
   const run = async name => { note.textContent = (await post('/find/app', {name})).say; };
   fill(looked); looked = null; words.rows = 2;
   return [el('form', {className: 'line', onsubmit: e => { e.preventDefault(); which.value.trim() ? run(which.value) : which.focus(); }}, which, el('button', {textContent: 'Open'})),
-    el('div', {className: 'tags'}, ...['Filmora', 'SimpliGen'].map(a => btn(a, () => run(a)))), f, note, list, hint('Or say \u201copen Filmora\u201d or \u201cfind my latest thumbnail\u201d. I look at file names only.')];
+    el('div', {className: 'tags'}, ...['Filmora', 'SimpliGen'].map(a => btn(a, () => run(a)))), f, note, list, hint('SimpliGen is optional; I work without it. It needs its own paid subscription or licence before I can use it.'), hint('Or say \u201copen Filmora\u201d or \u201cfind my latest thumbnail\u201d. I look at file names only.')];
 }, 'films');
 
 // ---- STORY STUDIO --------------------------------------------------------------------------------
@@ -312,6 +312,7 @@ add('web', 'Web studio', '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c
   const where = input('Website', {placeholder: 'another website, such as canva.com'}), note = notice();
   return [el('div', {className: 'list'}, site('clonevoice', 'CloneVoice', 'voices and narration'), site('artistly', 'Artistly', 'pictures and designs'), site('videoexpress', 'VideoExpress', 'videos')),
     el('form', {className: 'line', onsubmit: async e => { e.preventDefault(); if (!where.value.trim()) return where.focus(); await Web.open({url: where.value}); }}, where, el('button', {textContent: 'Open'})), note,
+    hint('These three are optional; I work without them. Each needs its own paid subscription or licence before I can use it.'),
     hint('Sign in once, by yourself; I remember it only on this PC. Then say \u201cin Artistly, make a poster of a red kite\u201d and \u201cgo ahead\u201d. I never type passwords, and I leave every pay, publish, delete and accept button to you. I press a create button once at most, because it may use your credits.')];
 }, 'sims');
 

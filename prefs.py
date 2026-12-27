@@ -34,5 +34,8 @@ class Prefs:
             write(self.file, {**read(self.file, {}), **new})
 
 
+LONG = 12000                                                         # letters: the most anyone may type or say into one box
+
+
 def line(text, most=200):
     return " ".join(str(text or "").split())[:most]

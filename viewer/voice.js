@@ -242,6 +242,7 @@ const Ears = {
     let said = this.buffer; this.clear();
     if (!said) return;
     this.said = {text: said, other: this.guesses.splice(0)}; this.heard = [this.said, ...this.heard].slice(0, 10);      // shown on the My hearing page; never written down
+    if (window.Typing?.on && Typing.hear(said)) return;            // he is typing for you: your words go into the box
     said = said.replace(NAME, '').trim();
     if (!said) { speak('Sir?'); return; }
     if (this.free) cut();
@@ -273,7 +274,7 @@ const Ears = {
         else if (e.error === 'audio-capture') { this.stop(); show('I cannot find a microphone.'); }
         else if (e.error === 'network') { this.stop(); if (this.own) { this.rec = null; show('My hearing stopped working, sir. Try the microphone again; if it stays silent, start me again.'); return; } show('I cannot reach Chrome\u2019s speech service. Check the internet, then try again.'); }
         else if (e.error === 'language-not-supported') { this.stop(); show('Chrome cannot understand this language by voice.'); }
-        else if (e.error === 'no-speech' && !this.free) { this.stop(); show('I heard nothing, sir. Is your microphone on, and not muted?'); }
+        else if (e.error === 'no-speech' && !this.free && !window.Typing?.on) { this.stop(); show('I heard nothing, sir. Is your microphone on, and not muted?'); }
       };
       r.onaudiostart = () => { this.live = true; };
       r.onspeechstart = () => { if (this.buffer) this.arm(); if (!Mouth.talking) status('hearing you'); };
@@ -294,7 +295,7 @@ const Ears = {
     try { Mic.track ? this.rec.start(Mic.track) : this.rec.start(); }
     catch (e) { if (e.name !== 'InvalidStateError' || Mic.track?.readyState === 'ended') { Mic.release(); try { this.rec.start(); } catch {} } }
   },
-  stop() { clearTimeout(this.watch); this.on = false; this.free = false; try { this.rec?.stop(); } catch {} Mic.release(); this.paint(); idle(); },
+  stop() { clearTimeout(this.watch); this.on = false; this.free = false; try { this.rec?.stop(); } catch {} Mic.release(); this.paint(); idle(); window.Typing?.end(); },
   paint() { $('#mic').classList.toggle('on', this.on && !this.free); $('#wake').setAttribute('aria-pressed', String(this.on && this.free)); }
 };
 $('#mic').onclick = () => { if (Ears.on && !Ears.free) return Ears.stop(); cut(); Ears.start(false); };

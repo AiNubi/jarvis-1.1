@@ -27,8 +27,8 @@ I did not create this Jarvis from scratch. I started by following the channel **
 
 | What | Used for |
 |---|---|
-| VideoExpress, Artistly and CloneVoice, by Paul Ponna | Videos, pictures and voices. Jarvis opens them in his Web studio; each needs your own account. |
-| SimpliGen | A video studio on the PC. Jarvis opens it, and can use its MiniMax H3 and Wan 2.2 model files. |
+| VideoExpress, Artistly and CloneVoice, by Paul Ponna | Videos, pictures and voices. Jarvis opens them in his Web studio. **Optional. Each needs its own paid subscription or licence to work with Jarvis.** |
+| SimpliGen | A video studio on the PC. Jarvis opens it, and can use its MiniMax H3 and Wan 2.2 model files. **Optional. It needs its own paid subscription or licence to work with Jarvis.** |
 | LTX 2.5 | Jarvis's own films, free, on this PC |
 | MiniMax H3 | Films, on this PC or online (online is paid, with your own key) |
 | Wan 2.2 | Silent films, on this PC |

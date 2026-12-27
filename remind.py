@@ -155,7 +155,7 @@ class Reminders:
     def add(self, text, kind):
         if re.search(r"\bevery\s+(?:day|week|month|morning|evening|night|hour|" + "|".join(DAYS) + r"|\d+)", str(text), re.I):
             return {"ok": False, "say": "I cannot repeat a reminder yet, sir. Give me one time and I will keep it."}
-        at, what = when(prefs.line(text, 400))
+        at, what = when(prefs.line(text, prefs.LONG))
         what = re.sub(r"^\W*(?:(?:to|that|about|for|called|me to)\b\s*)?|[\s,.;:]+$", "", " ".join(what.split()), flags=re.I)
         what = re.sub(r"^(?:timer|alarm)\b\W*(?:(?:for|to|called)\b\s*)?", "", what, flags=re.I)
         if not at:

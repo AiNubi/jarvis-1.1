@@ -10,6 +10,7 @@ import time
 import webbrowser
 
 import model
+import prefs
 import window
 from model import ModelError, claude, text_of, tools_of
 
@@ -375,7 +376,7 @@ class Driver:
             if method == "GET":
                 return self.state(max(0, int(query.get("since") or 0)), query.get("seen")) if path == "state" else None
             if path == "ask":
-                task = str(body.get("task") or "").strip()[:2000]
+                task = str(body.get("task") or "").strip()[:prefs.LONG]
                 if not task:
                     return {"ok": False, "say": "Take over and do what, sir?"}
                 self.pending, self.web = task, body.get("where") == "browser"

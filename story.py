@@ -68,7 +68,7 @@ class Story:
         return {**{k: s[k] for k in ("id", "title", "cast", "scenes", "idea", "at", "model")}, "clips": done, "film": film}
 
     def write(self, idea, n):
-        idea, n = prefs.line(idea, 500), max(2, min(int(n or 8), 16))
+        idea, n = prefs.line(idea, prefs.LONG), max(2, min(int(n or 8), 16))
         if not idea:
             return {"ok": False, "say": "A story about what, sir?"}
         system = self.core.system_prefix(model.section("model").get("model")) + "\n\n" + WRITER.format(n=n)

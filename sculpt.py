@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 
 import model
+import prefs
 from model import ModelError, claude, text_of, tools_of
 
 DEFAULTS = {"dir": "", "model": "claude-opus-5-6", "fallback": "claude-sonnet-5-6", "effort": "medium"}
@@ -127,7 +128,7 @@ class Bench:
         code = str(body.get("code") or "")[:60000]
         try:
             if path == "ask":
-                q = str(body.get("q") or "").strip()[:4000]
+                q = str(body.get("q") or "").strip()[:prefs.LONG]
                 self.fixes[session] = 0
                 there = f"ON THE BENCH NOW:\n{code}\n\n" if code else "The bench is empty.\n\n"
                 return self.answer(self.call(f"{there}The user says: {q}"))
