@@ -100,7 +100,7 @@ body.bare:not([data-skin=original]):not(.clean) #dock{right:max(34px,var(--far))
 body:not([data-skin=original]):not(.clean) #hologram{left:calc(50% + (var(--side) - var(--far))/2);top:calc(50% - 50px - var(--foot,0px)/2);width:min(820px,calc(100vh - 150px - var(--foot,0px)),calc(100vw - var(--side) - var(--far)))}
 .hudded{--page:0px}.hudded:has(#sheet:not([hidden])){--page:412px}body[data-menu=foot]{--page:0px!important}body[data-menu=right]{--turn:-1}body.hudded:not(.clean) #hologram{left:calc(50% + (var(--side) - var(--far) + var(--page)*var(--turn,1))/2)!important;width:min(820px,calc(100vh - 150px - var(--foot,0px)),calc(100vw - var(--side) - var(--far) - var(--page)))!important}
 body.hudded:not(.clean)[data-menu=left] #dock{left:calc(var(--side) + var(--page));width:min(860px,calc(100vw - var(--side) - var(--far) - var(--page)))}body.hudded:not(.clean)[data-menu=right] #dock{right:calc(var(--far) + var(--page));width:min(860px,calc(100vw - var(--side) - var(--far) - var(--page)))}
-body[data-skin=stealth] #menu button{font-size:13px;letter-spacing:.03em}
+body[data-skin=stealth] #menu button{font-size:12.5px;letter-spacing:0}
 body.hudded[data-menu=left] #panel,body.hudded[data-menu=foot] #panel{top:62px}
 
 /* ---- THE DISPLAYS ---- */
