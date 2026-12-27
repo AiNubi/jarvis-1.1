@@ -246,6 +246,73 @@ function eye() {
   }};
 }
 
+// ---- 9 TO 16. THE CORES OF THE INTERFACES ---- flat instruments, seen from the front, each in the colours of its own interface
+const many = (n, f) => Array.from({length: n}, (_, i) => f(i / n * TAU, i));
+const spokes = (n, r, long, wide, color, alpha, skip = () => false) => {
+  const all = [...Array(n).keys()].filter(i => !skip(i)), o = new THREE.InstancedMesh(new THREE.PlaneGeometry(wide, 1), light(color, alpha), all.length), m = new THREE.Object3D();
+  all.forEach((i, k) => { const a = i / n * TAU, l = typeof long === 'function' ? long(i) : long; m.position.set(Math.cos(a) * (r + l / 2), Math.sin(a) * (r + l / 2), 0); m.rotation.z = a - Math.PI / 2; m.scale.set(1, l, 1); m.updateMatrix(); o.setMatrixAt(k, m.matrix); }); return o;
+};
+const plate = (pts, color, alpha) => new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)))), light(color, alpha));
+const line = (pts, wide, color, alpha, closed = true) => {               // a line with a width, mitred at its corners
+  const n = pts.length, at = i => pts[(i + n) % n], out = [], idx = [];
+  pts.forEach((p, i) => { const a = closed || i ? at(i - 1) : p, b = closed || i < n - 1 ? at(i + 1) : p, d1 = Math.atan2(p[1] - a[1], p[0] - a[0]), d2 = Math.atan2(b[1] - p[1], b[0] - p[0]), one = !closed && !i ? d2 : d1, two = !closed && i === n - 1 ? d1 : d2, half = Math.atan2(Math.sin(two - one), Math.cos(two - one)) / 2, dir = one + half + Math.PI / 2, w = wide / 2 / Math.max(.35, Math.cos(half));
+    out.push(p[0] + Math.cos(dir) * w, p[1] + Math.sin(dir) * w, 0, p[0] - Math.cos(dir) * w, p[1] - Math.sin(dir) * w, 0); });
+  for (let i = 0; i < (closed ? n : n - 1); i++) { const a = i * 2, b = (i + 1) % n * 2; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3)); g.setIndex(idx); return new THREE.Mesh(g, light(color, alpha));
+};
+const round = (w, h, r) => [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]].flatMap(([x, y, q]) => Array.from({length: 9}, (_, i) => { const a = (q + i / 8) * Math.PI / 2; return [x * (w - r) + Math.cos(a) * r, y * (h - r) + Math.sin(a) * r]; }));
+const tube = (pts, color, closed) => group(line(pts, .1, color, .8, closed), line(pts, .022, C('#ffffff'), .6, closed));      // coloured gas with a white-hot thread in it
+const letter = (text, size, color, y = 0, font = '600 90px Bahnschrift, "Segoe UI", sans-serif', gap = 14) => {
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 1024; c.height = 160; g.font = font; g.letterSpacing = gap + 'px'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText(text, 512 + gap / 2, 84);
+  const tex = new THREE.CanvasTexture(c); tex.anisotropy = 8; const o = new THREE.Mesh(new THREE.PlaneGeometry(size, size * .15625), new THREE.MeshBasicMaterial({map: tex, color, ...ADD})); o.position.set(0, y, .1); return o;
+};
+const instrument = (parts, move, tilt = .07) => { const all = group(...parts.flat()); return {group: all, move(t, v) { move(t, v); all.rotation.set(Math.sin(t * .31) * tilt, Math.cos(t * .26) * tilt * 1.5, 0); }}; };
+// bars round a circle that rise with his voice
+function crown(n, r, tall, wide, a, b, rest = .04) {
+  const o = new THREE.InstancedMesh(new THREE.PlaneGeometry(wide, 1), light(0xffffff, .9), n), m = new THREE.Object3D(), tint = new THREE.Color();
+  o.move = (t, v) => { for (let i = 0; i < n; i++) { const s = i / n * TAU, w = Math.pow(Math.abs(Math.sin(s * 3 + t * 1.3) * .5 + Math.sin(s * 7 - t * 2.1) * .3 + Math.sin(s * 17 + t * 4.7) * .3), 1.6), l = rest + tall * w * (.22 + v); m.position.set(Math.cos(s) * (r + l / 2), Math.sin(s) * (r + l / 2), 0); m.rotation.z = s - Math.PI / 2; m.scale.set(1, l, 1); m.updateMatrix(); o.setMatrixAt(i, m.matrix); o.setColorAt(i, tint.copy(a).lerp(b, Math.min(1, l / tall * 1.4))); } o.instanceMatrix.needsUpdate = true; o.instanceColor.needsUpdate = true; };
+  o.move(0, 0); return o;
+}
+function command() {
+  const c = C('#35cfff'), o = C('#ff8a2b'), deep = C('#0a5fb4'), ball = sheet(3, 'float d = smoothstep(1., .0, r); col = a * (pow(d, 1.4) * .5 + smoothstep(.06, 0., abs(r - .97)) * .4) * (.75 + v * .9) * (.88 + .12 * fbm(vec3(uv * 5., t * .4)));'); ball.material.uniforms.a.value = deep;
+  const inner = group(arc(1.5, .035, .2, 1.6, c, .95), arc(1.5, .035, 2.5, 1.3, c, .95), arc(1.5, .035, 4.3, 1.5, c, .95)), mid = group(arc(1.74, .012, .4, 3.6, c, .7), arc(1.74, .012, 4.6, 1.2, c, .7)), outer = group(arc(2.16, .014, 0, 2.2, c, .8), arc(2.16, .014, 2.9, 2.4, c, .8), arc(2.34, .02, 5.3, 1.7, o, .85)), ticks = spokes(120, 1.9, i => i % 10 ? .05 : .13, .012, c, .7, i => i % 10 === 5), hot = spokes(12, 1.9, .15, .03, o, .95, i => i % 3), faint = spokes(24, 1.5, 1.1, .005, c, .18), name = letter('J.A.R.V.I.S', 2.3, C('#c9f4ff'), .06), state = letter('ONLINE', 1.35, o, -.3), bars = crown(90, 2.42, .42, .02, c, o, .015);
+  return instrument([ball, inner, mid, outer, ticks, hot, faint, name, state, bars], (t, v) => { inner.rotation.z = t * .35; mid.rotation.z = -t * .22; outer.rotation.z = t * .12; ticks.rotation.z = hot.rotation.z = -t * .05; inner.scale.setScalar(1 + v * .05); bars.move(t, v); name.material.opacity = .85 + v * .15; });
+}
+function ignition() {
+  const o = C('#ff5a12'), w = C('#fff1e2'), y = C('#ffb347'), rays = spokes(150, 2.02, i => .5 + .08 * Math.sin(i * .7), .018, w, .62, i => i % 38 < 2), hub = group(arc(.98, .5, .15, 4.35, o, .72), arc(.98, .5, 4.7, .45, o, .3), arc(.93, .02, 0, TAU, w, .8), arc(1.5, .02, .15, 4.35, w, .7)), swirl = group(arc(.44, .17, .8, 4, o, .95), arc(.22, .06, 3, 4.4, y, .8)), heart = glow(o, 2.6);
+  const blocks = group(...[[.15, .8, o], [1.15, .5, w], [1.8, .75, o], [2.75, .35, y], [3.25, .85, o], [4.3, .5, w], [4.95, .9, o], [5.95, .25, y]].map(([a, l, c]) => arc(1.64, .2, a, l, c, c === o ? .85 : .7))), edge = group(...many(16, a => arc(1.9, .07, a, .2, o, .6))), knobs = group(...[.35, 1.5, 2.35, 3.6, 4.4, 5.6].map(a => { const m = new THREE.Mesh(new THREE.CircleGeometry(.07, 32), light(w, .95)); m.position.set(Math.cos(a) * 2.02, Math.sin(a) * 2.02, .05); return m; })), sparks = dots(420, (i, r) => { const a = r() * TAU, R = 1.55 + r() * 1.1; return [[Math.cos(a) * R, Math.sin(a) * R, .1], [a, R, r()]]; }, 'float R = mix(1.5, 2.75, fract(extra.z + t * (.08 + seed * .12))), an = extra.x + t * .12; p = vec3(cos(an) * R, sin(an) * R, .1); heat = seed; big = .5 + seed * (.6 + v);', o, y);
+  return instrument([rays, hub, swirl, heart, blocks, edge, knobs, sparks], (t, v) => { rays.rotation.z = t * .05; hub.rotation.z = -t * .28; swirl.rotation.z = t * .9; blocks.rotation.z = t * .16; edge.rotation.z = -t * .1; knobs.rotation.z = t * .05; rays.scale.setScalar(1 + v * .09); heart.material.opacity = .22 + v * .6; swirl.scale.setScalar(1 + v * .12); });
+}
+function pulse() {
+  const b = C('#1a55ff'), c = C('#49b6ff'), w = C('#d8f1ff'), g = C('#1fd6a0'), disc = sheet(5.2, 'float band = smoothstep(.62, .7, r) * smoothstep(1., .93, r), k = floor((an + 3.1416) * 11.) , s = hash(vec3(k, floor(r * 26.), 2.)); col = a * band * (.16 + .34 * step(.55, s)) + b * smoothstep(.55, .0, r) * (.1 + .12 * fbm(vec3(uv * 6., t * .5)) + v * .3);'); disc.material.uniforms.a.value = b; disc.material.uniforms.b.value = C('#0a7a66');
+  const outer = group(...many(9, (a, i) => arc(2.36, i % 2 ? .24 : .12, a, .5, b, .75))), ring = group(arc(1.34, .1, 0, TAU, c, .8), arc(1.38, .03, 0, TAU, w, .95), arc(1.24, .02, 0, TAU, c, .7)), spikes = crown(132, 1.46, .95, .035, c, w, .05), inside = crown(96, .98, .22, .014, g, c, .06), aim = group(arc(.72, .012, 0, TAU, g, .7), arc(.5, .012, 0, TAU, g, .6), arc(.28, .02, .4, 2, c, .9), arc(.28, .02, 3.6, 2, c, .9), spokes(4, .5, .3, .012, g, .8)), heart = glow(c, 1.1);
+  return instrument([disc, outer, ring, spikes, inside, aim, heart], (t, v) => { outer.rotation.z = t * .14; spikes.move(t, v); inside.move(-t * 1.4, v); spikes.rotation.z = -t * .1; aim.rotation.z = t * .4; ring.scale.setScalar(1 + v * .045); heart.material.opacity = .35 + v * .65; });
+}
+function neon() {
+  const a = C('#12dff0'), b = C('#ff4a1c'), frame = tube(round(1.95, 1.95, .42), a), circle = tube(many(96, s => [Math.cos(s) * 1.36, Math.sin(s) * 1.36]), b), tri = tube([[-.42, .7], [.78, 0], [-.42, -.7]], a), wide = group(...many(4, s => { const m = group(tube([[2.32, -.55], [2.32, .55]], b, false), tube([[2.52, -.28], [2.52, .28]], a, false)); m.rotation.z = s; return m; })), wash = glow(a, 6), warm = glow(b, 3), bars = crown(60, 1.5, .3, .035, b, C('#ffd9c9'), .02);
+  let bad = 0; return instrument([frame, circle, tri, wide, wash, warm, bars], (t, v) => { bad = Math.sin(t * 1.7) * Math.sin(t * 4.1) > .93 ? .45 : 1; const lit = (g, f) => g.traverse(m => { if (m.material) { m.material.userData.full ??= m.material.opacity; m.material.opacity = m.material.userData.full * f; } }); lit(frame, .9 + v * .1); lit(circle, bad * (.8 + v * .2)); lit(tri, .75 + .25 * Math.sin(t * 1.4) ** 2); lit(wide, .5 + .5 * Math.max(v, Math.sin(t * .8) ** 2)); tri.scale.setScalar(1 + v * .12); wash.material.opacity = .02 + v * .08; warm.material.opacity = .05 + v * .3; bars.move(t, v); }, .16);
+}
+function stealth() {
+  const r = C('#ff1f33'), w = C('#ffd9dc'), hex = (R, turn = 0) => many(6, a => [Math.cos(a + turn) * R, Math.sin(a + turn) * R]), out = line(hex(2.5), .035, r, .9), mid = group(line(hex(1.95, Math.PI / 6), .02, r, .7), ...many(6, a => { const m = plate([[1.95, -.16], [2.2, 0], [1.95, .16]], r, .9); m.rotation.z = a; return m; })), fins = group(...many(3, a => { const m = group(plate([[.62, -.36], [1.6, -.12], [1.72, .12], [.74, .3]], r, .4), line([[.62, -.36], [1.6, -.12], [1.72, .12], [.74, .3]], .018, w, .8)); m.rotation.z = a; return m; })), eye = group(line(hex(.52, Math.PI / 6), .05, w, .95), plate(hex(.3), r, .95)), cross = spokes(4, 2.56, .3, .03, w, .9), rays = spokes(72, 2.2, i => i % 6 ? .04 : .1, .012, r, .7), sweep = arc(1.78, .1, 0, 1, r, .6), bars = crown(72, 1.0, .5, .02, r, w, .01), heart = glow(r, 2);
+  return instrument([out, mid, fins, eye, cross, rays, sweep, bars, heart], (t, v) => { out.rotation.z = t * .08; mid.rotation.z = -t * .22; fins.rotation.z = t * .5; fins.scale.setScalar(1 + v * .16); sweep.rotation.z = -t * 1.6; eye.rotation.z = -t * .3; rays.rotation.z = t * .1; bars.move(t, v); heart.material.opacity = .18 + v * .6; });
+}
+function ghost() {
+  const g = C('#2bff83'), w = C('#d9ffe6'), y = C('#d4ff5a'), field = sheet(4.8, `float in_ = smoothstep(1., .985, r), turn_ = mod(an - t * .9, 6.2832) / 6.2832, trail = pow(turn_, 5.) * in_; vec2 q = abs(fract(uv * 8.) - .5); float grid = smoothstep(.47, .5, max(q.x, q.y)) * in_;
+      float cell = floor(uv.x * 26.), fall = fract(uv.y * .5 + hash(vec3(cell, 1., 3.)) + t * (.12 + hash(vec3(cell, 5., 2.)) * .25)), glyph = step(.5, hash(vec3(cell, floor(uv.y * 26.), floor(t * 3.)))) * step(.2, fract(uv.x * 26.)) * step(.25, fract(uv.y * 26.));
+      col = a * (trail * .8 + grid * .16 + glyph * pow(fall, 7.) * in_ * (.5 + v)); for (int i = 0; i < 6; i++) { float k = float(i), s = floor(t * .14 + k * .37); vec2 p = vec2(hash(vec3(k, s, 1.)), hash(vec3(k, s, 2.))) * 1.3 - .65; float age = mod(atan(p.y, p.x) - t * .9, 6.2832) / 6.2832; col += b * smoothstep(.035, .0, length(uv - p)) * pow(age, 2.) * 1.6; col += b * smoothstep(.006, 0., abs(length(uv - p) - (1. - age) * .16)) * pow(age, 3.) * .5; }`); field.material.uniforms.a.value = g; field.material.uniforms.b.value = y;
+  const rings = group(...[.6, 1.2, 1.8].map(R => arc(R, .01, 0, TAU, g, .5)), arc(2.4, .035, 0, TAU, g, .95), spokes(4, 0, 2.4, .008, g, .5)), scale = spokes(72, 2.48, i => i % 6 ? .06 : .14, .014, g, .85), bars = crown(120, 2.66, .3, .02, g, w, .01), marks = group(...many(4, a => arc(2.72, .03, a - .12, .24, w, .8)));
+  return instrument([field, rings, scale, bars, marks], (t, v) => { scale.rotation.z = -t * .04; marks.rotation.z = Math.floor(t * 2) * .13; bars.move(t, v); }, .04);
+}
+function aurora() {
+  const a = C('#8f62ff'), p = C('#ff62b8'), c = C('#4fd8ff'), veil = sheet(6, `for (int i = 0; i < 7; i++) { float k = float(i), R = .56 + k * .022 + (.05 + v * .1) * sin(an * (2. + mod(k, 3.)) + t * (.5 + k * .09) + k * 1.3) + .035 * sin(an * 5. - t * .8 + k * 2.1); float d = abs(r - R), up = smoothstep(.0, .26, r - R) ; vec3 tone = mix(mix(a, b, .5 + .5 * sin(an + t * .4 + k * .5)), vec3(.31, .85, 1.), .5 + .5 * sin(an * 2. - t * .3 + k)); col += tone * (exp(-d * 150.) * .75 + exp(-d * 16.) * .07) ; } float ray = noise(vec3(cos(an) * 9., sin(an) * 9., t * .35)); col += mix(a, b, .5 + .5 * sin(an + t * .3)) * pow(ray, 3.) * smoothstep(.55, .72, r) * smoothstep(1., .66, r) * (.55 + v * 1.4); col += mix(a, b, .5) * exp(-r * 5.) * (.3 + v * .9) * (.8 + .2 * fbm(vec3(uv * 4., t * .3)));`); veil.material.uniforms.a.value = a; veil.material.uniforms.b.value = p;
+  const mist = dots(1300, (i, r) => { const s = r() * TAU, R = r(); return [[0, 0, 0], [s, R, r()]]; }, 'float R = .3 + extra.y * 2.5, an = extra.x + t * (.05 + .12 / (.4 + R)); p = vec3(cos(an) * R, sin(an) * R, (extra.z - .5) * 1.2 + sin(t * .5 + seed * 6.) * .15); heat = extra.y; big = .25 + seed * (.5 + v * .8);', c, p), rim = group(arc(2.7, .01, .3, 2.2, c, .7), arc(2.7, .01, 3.4, 2, p, .7)), ball = glow(C('#ffffff'), .9), halo = glow(a, 3.2);
+  return instrument([veil, mist, rim, ball, halo], (t, v) => { rim.rotation.z = t * .2; ball.material.opacity = .5 + v * .5; ball.scale.setScalar(.8 + v * .7); halo.material.opacity = .16 + v * .4; }, .2);
+}
+function titan() {
+  const g = C('#f0b63a'), w = C('#fff0c4'), dim = C('#a8781c'), face = group(arc(2.5, .1, 0, TAU, g, .7), arc(2.66, .015, 0, TAU, w, .8), arc(2.44, .015, 0, TAU, w, .6), spokes(60, 2.26, i => i % 5 ? .08 : .17, .02, g, .9), ...many(12, a => { const m = plate([[2.02, 0], [2.12, .05], [2.22, 0], [2.12, -.05]], w, .9); m.rotation.z = a; return m; })), ring = (R, wide, tooth) => group(arc(R, wide, 0, TAU, g, .75), arc(R - .03, .01, 0, TAU, w, .8), ...tooth ? [spokes(tooth, R + wide, .07, .05, g, .7)] : []), one = ring(1.78, .1), two_ = ring(1.4, .09), three = ring(1.04, .08), wheel = ring(.56, .07, 18), star = group(...many(8, (a, i) => { const m = plate([[0, .07], [i % 2 ? .3 : .5, 0], [0, -.07]], i % 2 ? dim : w, .9); m.rotation.z = a; return m; })), hand = group(plate([[-.3, .025], [1.95, .008], [1.95, -.008], [-.3, -.025]], w, .95)), bars = crown(96, 2.7, .28, .02, g, w, .01), dust = dots(500, (i, r) => { const a = r() * TAU, R = .7 + r() * 1.7; return [[Math.cos(a) * R, Math.sin(a) * R, (r() - .5) * 1.4]]; }, 'p.y += sin(t * .4 + seed * 6.) * .1; heat = seed; big = .25 + seed * (.4 + v);', g, w), heart = glow(g, 2);
+  return instrument([face, one, two_, three, wheel, star, hand, bars, dust, heart], (t, v) => { one.rotation.set(t * .33, .5, 0); two_.rotation.set(.6, t * .45, .3); three.rotation.set(t * .6, t * .27, 0); wheel.rotation.z = -t * .5; star.rotation.z = t * .25; hand.rotation.z = -t * .4; star.scale.setScalar(1 + v * .4); bars.move(t, v); heart.material.opacity = .22 + v * .6; }, .1);
+}
+
 const bloom = (strength, radius = .08) => ({strength, radius});
 export const DESIGNS = [
   {id: 'core', name: 'Voice core', about: 'A sphere of light inside turning rings, with a ring of voice bars.', words: /\b(?:voice )?core\b|\bsphere\b|\boriginal\b|\bclassic\b/i, bloom: bloom(.42), make: core},
@@ -256,5 +323,13 @@ export const DESIGNS = [
   {id: 'hole', name: 'Black hole', about: 'Burning gas round a black hole, with its light bent by gravity.', words: /\bblack ?hole\b|\bsingularity\b/i, bloom: bloom(.22, .2), make: hole},
   {id: 'helix', name: 'DNA', about: 'A double helix above a projector, scanned from end to end.', words: /\bd\.? ?n\.? ?a\b|\bhelix\b/i, bloom: bloom(.45), make: helix},
   {id: 'eye', name: 'Eye', about: 'A machine eye that looks about. The pupil opens with his voice.', words: /\beye\b|\biris\b/i, bloom: bloom(.3), make: eye},
+  {id: 'command', name: 'Command ring', about: 'The core of the Command interface: his name in a ring of thin blue lines.', words: /\bcommand\b/i, bloom: bloom(.3), make: command},
+  {id: 'ignition', name: 'Ignition', about: 'An orange engine with white rays, sparks and turning plates.', words: /\bignition\b|\bengine\b/i, bloom: bloom(.24), make: ignition},
+  {id: 'pulse', name: 'Pulse ring', about: 'An electric blue ring whose spikes jump with every word.', words: /\bpulse\b/i, bloom: bloom(.32), make: pulse},
+  {id: 'neon', name: 'Neon sign', about: 'Glass tubes of turquoise and red light, flickering a little.', words: /\bneon\b/i, bloom: bloom(.42, .12), make: neon},
+  {id: 'stealth', name: 'Target', about: 'Red blades and hexagons, locked on.', words: /\bstealth\b|\btarget\b/i, bloom: bloom(.3), make: stealth},
+  {id: 'ghost', name: 'Radar', about: 'A green radar sweep over falling code.', words: /\bghost\b|\bradar\b/i, bloom: bloom(.3), make: ghost},
+  {id: 'aurora', name: 'Aurora', about: 'Ribbons of violet and pink northern light round a white star.', words: /\baurora\b|\bnorthern lights?\b/i, bloom: bloom(.4, .2), make: aurora},
+  {id: 'titan', name: 'Astrolabe', about: 'Golden rings turning inside each other, like an old star clock.', words: /\btitan\b|\bastrolabe\b|\bstar clock\b/i, bloom: bloom(.28), make: titan},
 ];
 export const drive = (made, t, v, px, thin) => { made.move(t, v); run(made.group, t, v, px, thin); };

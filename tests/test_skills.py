@@ -129,6 +129,7 @@ def looks():
     with study._chrome()(1280, 860) as c:
         p = c.page(w.url + "/?mute=1")
         p.until("!!(window.Hologram && window.Hud && window.Galaxy && window.Icons3D)", 40)
+        p.js("Skins.choose('original'); 0")
         seen = lambda *q: p.js("[%s].map(q => { const e = document.querySelector(q); return !!e && e.getClientRects().length > 0 })" % ",".join(json.dumps(x) for x in q))
         def ask(t):
             p.js(f"ask({json.dumps(t)}); 0"), time.sleep(.35)
@@ -148,8 +149,8 @@ def looks():
         ask("hide all"), p.js("document.querySelector('#reveal').click(); 0"), eq(seen("#bar", "#reveal"), [True, False])
 
         ids = p.js("Hologram.designs.map(d => d.id)")
-        eq((len(ids), len(set(ids))), (8, 8))
-        ask("show me the holograms"), p.until("Menu.state.page === 'hologram' && document.querySelectorAll('.samples button').length === 8")
+        eq((len(ids), len(set(ids))), (16, 16))
+        ask("show me the holograms"), p.until("Menu.state.page === 'hologram' && document.querySelectorAll('.samples button').length === 16")
         p.until("[...document.querySelectorAll('.samples canvas')].every(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 40) if (d[i + 1] + d[i + 2] > 120) n++; return n > 60 })", 45, "every sample to be drawn")
         for d in ("eye", "core"):
             p.js(f"document.querySelector('[data-design={d}]').click(); 0"), eq(p.js("[Hologram.chosen, localStorage.getItem('jarvis-hologram'), document.querySelector('.samples [aria-pressed=true]').dataset.design]"), [d] * 3)
@@ -462,6 +463,7 @@ def main():
         with study._chrome()(1280, 860) as c:
             p = c.page(w.url + "/?mute=1")
             p.until("!!(window.Menu && window.Lab && window.Bench && window.Galaxy && window.Icons3D)", 40)
+            p.js("Skins.choose('original'); 0")                         # the first look keeps its promise: no outlines
             for x in ("briefing", "reminders", "finder", "story", "youtube", "memory", "trip", "health", "web", "sound", "fun", "record", "hearing"):
                 p.js(f"document.querySelector('#menu [data-page={x}]').click(); 0")
                 p.until(f"Menu.state.page === '{x}' && !document.querySelector('#sheet').hidden && !!document.querySelector('#sheet h2')")
@@ -695,7 +697,7 @@ def main():
                     time.sleep(.1)
                 shape = window.memory()["shape"]
                 assert 6 < len(shape) < 80 and p.js("document.body.classList.contains('bare')"), f"no background: only his parts remain, got {shape}"
-                assert sum(c * d for _, _, c, d, _ in shape) < 1280 * 860 * .45
+                assert sum(s[2] * s[3] for s in shape) < 1280 * 860 * .45
                 size = p.js("Desk.spot && Desk.spot.size")
                 assert size and size >= 120 and drawn
                 p.js("ask('night mode'); 0")

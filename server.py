@@ -261,6 +261,7 @@ def make_server(brain=None, port=PORT, modules=None):
         import sound
         import story
         import update
+        import vitals
         import voice
         import window
         import youtube
@@ -274,6 +275,7 @@ def make_server(brain=None, port=PORT, modules=None):
         modules["/record/"] = modules["/update/"].recorder = recorder.Recorder(lab)
         modules["/web/"] = web = browser.Browser()
         modules["/voice/"] = voice.Voice()
+        modules["/vitals/"] = vitals.Vitals()
         modules["/ears/"] = ears.Ears()
         hands.browser = web.tab
         modules["/health/"] = health.Health(core, modules, home)

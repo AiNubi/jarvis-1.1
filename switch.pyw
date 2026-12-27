@@ -27,9 +27,10 @@ root.attributes("-topmost", True, "-transparentcolor", CLEAR)
 root.geometry(f"{SIZE}x{SIZE}+{root.winfo_screenwidth() - SIZE - 24}+{int(root.winfo_screenheight() * .4)}")
 c = tk.Canvas(root, width=SIZE, height=SIZE, bg=CLEAR, highlightthickness=0, cursor="hand2")
 c.pack()
-c.create_oval(3, 3, SIZE - 3, SIZE - 3, fill=DARK, outline=DARK)
-c.create_text(SIZE // 2, SIZE // 2 - 6, text="J", fill=GOLD, font=("Segoe UI", 22, "bold"))
-c.create_text(SIZE // 2, SIZE - 19, text="JARVIS", fill=GOLD, font=("Segoe UI", 7, "bold"))
+c.create_oval(3, 3, SIZE - 3, SIZE - 3, fill=DARK, outline=DARK, width=2, tags="disc")
+c.create_arc(8, 8, SIZE - 8, SIZE - 8, start=20, extent=250, style="arc", outline=DARK, width=2, tags="ring")
+c.create_text(SIZE // 2, SIZE // 2 - 6, text="J", fill=GOLD, tags="word", font=("Segoe UI", 22, "bold"))
+c.create_text(SIZE // 2, SIZE - 19, text="JARVIS", fill=GOLD, tags="word", font=("Segoe UI", 7, "bold"))
 grab = {"x": 0, "y": 0, "moved": False}
 seen = time.time()
 
@@ -53,7 +54,8 @@ def up(e):
 # ---- RECORDING ---- a red Stop button that is seen on the screen and never in the recording: Windows leaves this window out of every capture
 sign, since, state = tk.Toplevel(root), 0, {}
 WIDE, HIGH = 420, 112
-CYAN, AMBER, RED = (18, 223, 240), (255, 176, 40), (255, 74, 28)
+CYAN, AMBER, RED, BACK = (18, 223, 240), (255, 176, 40), (255, 74, 28), (5, 9, 14)
+worn = {}
 ZONES = {"hold": (222, 310), "halt": (314, 402)}                     # where Pause and Stop stand on it
 sign.title("Jarvis recording")
 sign.overrideredirect(True)
@@ -84,7 +86,7 @@ def paint(clock, held, beat):
         return
     pic["drawn"] = what
     k = 3
-    base, gas, core = (Image.new("RGB", (WIDE * k, HIGH * k), c) for c in ((5, 9, 14), 0, 0))
+    base, gas, core = (Image.new("RGB", (WIDE * k, HIGH * k), c) for c in (BACK, 0, 0))
     d, g, c = (ImageDraw.Draw(i) for i in (base, gas, core))
     white = lambda one: tuple(int(v + (255 - v) * .85) for v in one)
 
@@ -236,10 +238,28 @@ def watch():
     root.after(200, watch)
 
 
+def dress():
+    """The colours of the interface he wears; the ones he was born with when it names none."""
+    global CYAN, AMBER, RED, BACK
+    got = window.memory().get("skin") or {}
+    if got == worn:
+        return
+    worn.clear()
+    worn.update(got)
+    rgb = lambda name, usual: tuple(int(got[name][i:i + 2], 16) for i in (1, 3, 5)) if name in got else usual
+    CYAN, AMBER, RED, BACK = rgb("main", (18, 223, 240)), rgb("second", (255, 176, 40)), rgb("hot", (255, 74, 28)), rgb("back", (5, 9, 14))
+    pic["drawn"] = None
+    main, back = got.get("main", GOLD), got.get("back", DARK)
+    c.itemconfig("disc", fill=back, outline=got.get("main", DARK))
+    c.itemconfig("ring", outline=got.get("second", DARK))
+    c.itemconfig("word", fill=main)
+
+
 def look():
     global seen
     w = window.find()
     if w:
+        dress()
         seen = time.time()
         hidden = bool(window.U.IsIconic(w))
         if since:

@@ -13,7 +13,7 @@ const ICONS = {
 const PAGES = {news: 'News', phone: 'Phone calls', texts: 'Text messages', films: 'Make a film', library: 'My films', sims: 'Simulations', objects: '3D objects', notes: 'Notes', hands: 'Take over', adult: 'Adult mode', settings: 'Settings'};
 
 // The entries stand in groups. An entry nobody has placed goes to the last one.
-const GROUPS = {Today: ['briefing', 'news', 'reminders', 'trip', 'phone', 'texts'], Create: ['films', 'library', 'story', 'sound', 'objects', 'sims'], 'Watch and record': ['fun', 'web', 'youtube', 'record'], 'Your things': ['notes', 'memory', 'finder', 'hands'], Jarvis: ['hologram', 'hearing', 'health', 'adult', 'settings']};
+const GROUPS = {Today: ['briefing', 'news', 'reminders', 'trip', 'phone', 'texts'], Create: ['films', 'library', 'story', 'sound', 'objects', 'sims'], 'Watch and record': ['fun', 'web', 'youtube', 'record'], 'Your things': ['notes', 'memory', 'finder', 'hands'], Jarvis: ['looks', 'hologram', 'hearing', 'health', 'adult', 'settings']};
 const shelf = Object.fromEntries(Object.keys(GROUPS).map(name => { const tiles = el('div', {className: 'tiles'}), g = el('div', {className: 'group'}, el('h3', {textContent: name}), tiles); g.setAttribute('role', 'group'); g.setAttribute('aria-label', name); nav.append(g); return [name, tiles]; }));
 function button(id, label, icon) {
   const b = el('button', {type: 'button', onclick: () => page === id ? shut() : open(id)});

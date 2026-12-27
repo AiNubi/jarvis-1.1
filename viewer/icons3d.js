@@ -59,6 +59,7 @@ const MODELS = {
     return group(box(1.35, 1.75, .2, mat(0xffd867, .05, .4)), box(1.35, .3, .26, GOLD, 0, .74, 0), ...[.3, .02, -.26].map(y => box(.95, .08, .05, DARK, 0, y, .11)), pen);
   },
   hologram: () => group(turn(mesh(new THREE.CylinderGeometry(.8, .95, .22, 36), DARK), 0, 0, 0).translateY(-.85), turn(mesh(new THREE.TorusGeometry(.72, .05, 12, 48), CYAN, 0, -.72, 0), PI2), mesh(new THREE.IcosahedronGeometry(.5, 0), mat(0x16a8ee, .1, .2, .7), 0, .3, 0), turn(mesh(new THREE.TorusGeometry(.82, .04, 12, 60), GOLD, 0, .3, 0), 1.2, .4, 0)),
+  looks: () => group(box(1.9, 1.25, .16, DARK, 0, .18, 0, .1), box(1.7, 1.05, .08, BLUE, 0, .18, .08, .05), at(mesh(new THREE.TorusGeometry(.32, .07, 14, 40), CYAN), 0, .2, .18), at(mesh(new THREE.SphereGeometry(.13, 20, 14), GOLD), 0, .2, .18), box(.2, .4, .14, DARK, 0, -.62, 0), box(.9, .12, .4, DARK, 0, -.84, 0)),
   hearing: () => group(...[.5, 1.1, 1.7, 1.1, .5].map((h, i) => box(.2, h, .2, i % 2 ? GOLD : CYAN, (i - 2) * .38, 0, 0, .1))),
   hands: () => slab(poly([[-.6, .95], [-.6, -.72], [-.2, -.36], [.06, -.98], [.36, -.85], [.1, -.24], [.64, -.24]]), .26, CYAN, .06),
   adult: () => group(mesh(new THREE.TorusGeometry(.92, .12, 16, 48), WHITE), turn(mesh(new THREE.CylinderGeometry(.9, .9, .2, 48), [RED, badge('18+'), badge('18+')]), Math.PI / 2, Math.PI / 2)),
@@ -94,7 +95,7 @@ try {
     requestAnimationFrame(loop);
     if (now - last < 32) return;                                     // thirty a second is plenty
     const dt = Math.min(.1, (now - last) / 1000); last = now;
-    if (still.matches || !nav.offsetWidth) return;                   // hidden,                   // folded away behind a film: no work at all
+    if (still.matches || !nav.offsetWidth || !icons[0]?.b.firstElementChild.offsetWidth) return;                   // hidden,                   // folded away behind a film: no work at all
     frames++; for (const o of icons) draw(o, dt);
   };
   requestAnimationFrame(loop);

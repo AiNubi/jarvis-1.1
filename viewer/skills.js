@@ -222,17 +222,31 @@ if (!MUTED) { setTimeout(glance, 3000); setInterval(glance, 30000); }
 
 // ---- NO BACKGROUND --------------------------------------------------------------------------------------
 // While he floats, his window is cut down to the parts listed here; everything between them is the desktop. A stage keeps the whole panel.
+// the outline of a part: a plain rounded box is told by one number; anything else (cut, scooped, unequal corners) as points
+function outline(e, r) {
+  const c = getComputedStyle(e), names = ['TopLeft', 'TopRight', 'BottomRight', 'BottomLeft'], size = names.map(n => Math.min(parseFloat(c[`border${n}Radius`]) || 0, r.width / 2, r.height / 2)), kind = names.map(n => c[`corner${n}Shape`] || 'round');
+  if (size.every(s => s === size[0]) && kind.every(k => k === 'round')) return [Math.min(28, size[0] * 2)];
+  const at = [], put = (x, y) => at.push(x, y), W = [[r.left, r.top, 1, 1], [r.right, r.top, -1, 1], [r.right, r.bottom, -1, -1], [r.left, r.bottom, 1, -1]];
+  W.forEach(([x, y, sx, sy], i) => {
+    const s = size[i], steps = s < 2 ? 0 : kind[i] === 'bevel' ? 1 : 6, scoop = kind[i] === 'scoop', turn = i % 2; if (!steps) return put(x, y);
+    for (let k = 0; k <= steps; k++) {                               // clockwise: from the side before this corner to the side after it
+      const a = (turn ? steps - k : k) / steps, u = steps === 1 ? a : scoop ? Math.sin(a * Math.PI / 2) : 1 - Math.cos(a * Math.PI / 2), v = steps === 1 ? 1 - a : scoop ? Math.cos(a * Math.PI / 2) : 1 - Math.sin(a * Math.PI / 2); put(x + sx * u * s, y + sy * v * s);
+    }
+  });
+  return [0, at];
+}
 const Desk = window.Desk = {
   on: false, night: false, whole: false, sent: null, spot: null, last: '', idle: true,
   look() {
     const z = devicePixelRatio, all = !Desk.on || Desk.whole || document.fullscreenElement || $('#stages').firstElementChild, seen = e => { const r = e.getBoundingClientRect(); return r.width > 3 && r.height > 3 && getComputedStyle(e).visibility !== 'hidden' ? r : null; };
     document.body.classList.toggle('bare', !all);
-    const parts = all || Desk.night ? [] : [...document.querySelectorAll('#top,#menu,#menu-open,#reveal,#frame button,#sheet,#panel,#drive,#answer,#status,#bar,#grip,#stale,#rec')].map(e => [seen(e), Math.min(28, parseFloat(getComputedStyle(e).borderTopLeftRadius) * 2 || 0)]).filter(p => p[0]);
-    const now = JSON.stringify(parts.map(([r, c]) => [r.left * z, r.top * z, r.width * z, r.height * z, c * z].map(Math.round)));
+    const parts = all || Desk.night ? [] : [...document.querySelectorAll('#top,#menu,#menu-open,#reveal,#frame button,#sheet,#panel,#drive,#answer,#status,#bar,#grip,#stale,#rec,.hud')].map(e => [seen(e), e]).filter(p => p[0]).map(([r, e]) => [r, ...outline(e, r)]);
+    const now = JSON.stringify(parts.map(([r, c, at]) => [...[r.left * z, r.top * z, r.width * z, r.height * z, c * z].map(Math.round), ...at ? [at.map(n => Math.round(n * z))] : []]));
     if (now !== Desk.last) { Desk.last = now; Desk.sent = post('/window/shape', {shapes: JSON.parse(now)}).then(r => r?.ok, () => false).then(ok => { if (!ok) Desk.last = ''; }); }
     // the hologram fills the free space between the menu, an open page and his words
-    const sheet = seen($('#sheet')), foot = Math.min(...['#answer', '#status', '#bar'].map(q => seen($(q))?.top ?? innerHeight)), left = (sheet || seen($('#menu')))?.right + 12 || 8, right = seen($('#panel'))?.left ?? seen($('#drive'))?.left ?? innerWidth, top = 58;
-    const size = Math.floor(Math.min(right - left - 8, foot - top - 8, 640) * z / 8) * 8;
+    const sheet = seen($('#sheet')), foot = Math.min(...['#answer', '#status', '#bar'].map(q => seen($(q))?.top ?? innerHeight)), nav = seen($('#menu')), where = document.body.dataset.menu, side = seen($('#hud')), far = where === 'right';
+    const left = far ? side?.right + 12 || 8 : (sheet || where !== 'foot' && nav)?.right + 12 || 8, right = Math.min(...[innerWidth, seen($('#panel'))?.left, seen($('#drive'))?.left, far ? (sheet || nav)?.left : side?.left].filter(n => n)), top = (seen($('#days'))?.bottom || 50) + 8;
+    const size = Math.floor(Math.min(right - left - 8, foot - top - 8, Math.max(640, Math.min(1200 / z, innerHeight * .66))) * z / 8) * 8;
     const spot = all || size < 120 ? null : {size, x: Math.round((left + right) / 2 * z - size / 2), y: Math.round((top + foot) / 2 * z - size / 2)};
     if (!spot && Desk.spot) post('/window/orb', {}); Desk.spot = spot;
     if (spot) window.Hologram?.rest();

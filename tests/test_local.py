@@ -260,6 +260,7 @@ with contextlib.redirect_stderr(noise):
             for page in ("news", "phone", "texts", "films", "library", "sims", "objects", "notes", "hands", "adult", "settings"):
                 p.js(f"document.querySelector('#menu [data-page={page}]').click(); 0")
                 p.until(f"Menu.state.page === '{page}' && document.querySelector('#sheet h2')?.textContent === document.querySelector('#menu [data-page={page}]').innerText.trim()")
+            p.js("Skins.choose('original'); 0")                         # the look with the 3D icons
             p.until("window.Icons3D?.state.count === document.querySelectorAll('#menu button').length && Icons3D.state.frames > 2", 20)
             eq(p.js("[...document.querySelectorAll('#menu canvas')].filter(c => !c.getContext('2d').getImageData(0, 0, 112, 112).data.some((v, i) => i % 4 === 3 && v > 200)).length"), 0)
             assert FAKE_KEY not in p.js("JSON.stringify(Menu.state)") and FAKE_MM_KEY not in p.js("JSON.stringify(Menu.state)")

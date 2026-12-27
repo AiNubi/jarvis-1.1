@@ -11,7 +11,7 @@ import time
 
 import build
 
-VERSION = "1.0"
+VERSION = "1.1"
 ROOT, BRANCH = build.ROOT, "main"
 PRIVATE = re.compile(r"^(?:(?:config|contacts|settings|reminders|trip)\.json|.*\.damaged-|(?:notes|forgotten|window|browser|theatre|ears|venv)/|brain/.*\.gguf|viewer/graph-data\.js)", re.I)
 ADDRESS = re.compile(r"https://github\.com/[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+")

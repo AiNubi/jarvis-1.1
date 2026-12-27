@@ -5,6 +5,7 @@ He is an ordinary Chrome app window whose title bar and edges are cut away, so C
 import ctypes
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -131,15 +132,19 @@ def bare(w):
 
 def shapes(cx, cy, corner=28):
     """What remains of him while he floats: only the parts his page names. Nothing named: the whole panel."""
-    kept = [(max(0, a), max(0, b), min(cx, a + c), min(cy, b + d), r) for a, b, c, d, r in memory().get("shape") or []]
+    kept = [(max(0, a), max(0, b), min(cx, a + c), min(cy, b + d), r, *at) for a, b, c, d, r, *at in memory().get("shape") or []]
     return [k for k in kept if k[2] - k[0] > 3 and k[3] - k[1] > 3] or [(0, 0, cx, cy, corner)]
 
 
 def cut(w, cx, cy, full):
     side, top = edge()
     whole = G.CreateRoundRectRgn(0, 0, 0, 0, 0, 0)
-    for a, b, c, d, r in shapes(cx, cy, 0 if full else 28):
-        part = G.CreateRoundRectRgn(side + a, top + b, side + c + 1, top + d + 1, r, r)
+    for a, b, c, d, r, *at in shapes(cx, cy, 0 if full else 28):
+        if at:                                                       # cut or scooped corners: the outline itself
+            spots = [wintypes.POINT(side + x + (x >= c), top + y + (y >= d)) for x, y in zip(at[0][::2], at[0][1::2])]
+            part = G.CreatePolygonRgn((wintypes.POINT * len(spots))(*spots), len(spots), 2)
+        else:
+            part = G.CreateRoundRectRgn(side + a, top + b, side + c + 1, top + d + 1, r, r)
         G.CombineRgn(whole, whole, part, 2)
         G.DeleteObject(part)
     U.SetWindowRgn(w, whole, True)                                   # Windows owns the region now
@@ -331,10 +336,11 @@ class Window:
             return {"ok": True}
         if path == "shape":
             try:
-                got = [[max(0, min(20000, round(float(v)))) for v in one][:5] for one in body["shapes"][:80]]
+                whole = lambda v: max(0, min(20000, round(float(v))))
+                got = [[whole(v) for v in one[:5]] + ([[whole(v) for v in one[5][:80]]] if len(one) > 5 else []) for one in body["shapes"][:80]]
             except (KeyError, TypeError, ValueError):
                 return {"ok": False}
-            if any(len(one) != 5 for one in got):
+            if any(len(one) < 5 or len(one) > 5 and (len(one[5]) < 6 or len(one[5]) % 2) for one in got):
                 return {"ok": False}
             if got != memory().get("shape"):
                 memory(shape=got)
@@ -348,6 +354,10 @@ class Window:
                 self.orb.draw(round(float(body["x"])), round(float(body["y"])), str(body["picture"])[:2_000_000])
             except (KeyError, TypeError, ValueError, OSError):
                 return {"ok": False}
+            return {"ok": True}
+        if path == "skin":                                           # the colours of his interface, for the round button and the recording bar
+            got = {k: str(body.get(k, "")).strip().lower() for k in ("main", "second", "hot", "back", "ink")}
+            memory(skin=got if all(re.fullmatch("#[0-9a-f]{6}", v) for v in got.values()) else {})
             return {"ok": True}
         if path == "film":
             on = bool(body.get("on"))

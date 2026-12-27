@@ -124,7 +124,7 @@ body:not(.menu) #menu{display:none}
 body:has(#status[data-s=listening]) #reveal i{background:#6fd39a}body:has(#status[data-s=heard],#status[data-s='hearing you']) #reveal i{background:#7db7ff}body:has(#status[data-s=thinking]) #reveal i{background:var(--gold)}body:has(#status[data-s=speaking]) #reveal i{background:#c89bff}
 .clean :is(#top,#menu,#menu-open,#frame,#grip,#status,#bar,#panel){display:none}.clean #dock{left:16px;bottom:58px;width:min(860px,calc(100vw - 32px))}.clean:not(.words) #answer{display:none}.clean #hologram{left:50%;top:calc(50% - 20px);width:min(960px,calc(100vh - 80px),96vw)}.clean #sheet{left:16px}
 /* No outlines, anywhere. What is chosen, focused or broken shows by its colour instead. This block stays last. */
-*,*::before,*::after{border-color:transparent!important;outline:none!important}
+[data-skin=original],[data-skin=original] :is(*,*::before,*::after):not(.mini,.mini *){border-color:transparent!important;outline:none!important}
 button:focus-visible,summary:focus-visible,a:focus-visible,.bare #frame button:hover,.bare #frame button:focus-visible{background:#1d3a4d}
 #menu button:focus-visible{background:#1d3a4d;color:var(--gold)}.go:focus-visible,button[aria-pressed=true]:focus-visible{filter:brightness(1.15)}
 #sheet :is(textarea,input,select):focus-visible,.web-bar input:focus-visible{background:#ffffff1f}#bar:focus-within{background:#10151d}.bare #bar:focus-within{background:#0e2433}

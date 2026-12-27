@@ -107,7 +107,7 @@ class Orb:
         """Light on black in, light on nothing out: the brighter a point, the more solid it is."""
         from PIL import Image, ImageChops
         img = Image.open(io.BytesIO(base64.b64decode(picture)))
-        if img.width != img.height or not 16 <= img.width <= 1200:
+        if img.width != img.height or not 16 <= img.width <= 1600:
             raise ValueError("not a hologram")
         red, green, blue = img.convert("RGB").split()
         solid = ImageChops.lighter(ImageChops.lighter(red, green), blue).point([0 if v < 7 else v for v in range(256)])      # the picture format leaves faint noise in the dark

@@ -28,7 +28,7 @@ add('hologram', 'Holograms', '<path d="M5 20h14M8 20l-2-6M16 20l2-6"/><path d="m
 });
 
 // ---- THE WORDS ----
-const R = s => new RegExp('^\\W*(?:(?:ok|okay|now|please|jarvis|can you|could you|would you|will you)[\\s,]+)*' + s + '(?:[\\s,]+(?:please|now|jarvis|sir))*\\W*$', 'i'), THE = '(?:the |your |my |all (?:the |your )?)?';
+const R = s => new RegExp('^\\W*(?:(?:ok|okay|now|please|jarvis|can you|could you|would you|will you)[\\s,]+)*(?:' + s + ')(?:[\\s,]+(?:please|now|jarvis|sir))*\\W*$', 'i'), THE = '(?:the |your |my |all (?:the |your )?)?';
 route('hide menu', R(`(?:hide|close|fold(?: away)?|put away|collapse|remove|turn off) ${THE}menus?(?: bar)?`), () => { cut(); Menu.shut(); Menu.reveal(false); });
 route('show menu', R(`(?:show|open|unhide|display|bring back|turn on)(?: me)? ${THE}menus?(?: bar)?`), () => { cut(); if (clean()) bare(false); Menu.reveal(true); });
 route('hide all', R('(?:hide|clear) (?:everything|it all|all|(?:all )?(?:the |your )?(?:controls|buttons|interface))|(?:clean|clear|focus) (?:view|mode|screen)|(?:only|just)(?: show)?(?: me)? the hologram'), () => { cut(); bare(true); });
@@ -38,7 +38,7 @@ route('next hologram', R('(?:(?:show me |give me |use |switch to |change to |try
 });
 route('holograms', R(`(?:(?:show me|show|open|see|choose|pick|select|change)\\s+)?${THE}hologram(?:s| page| menu| samples| gallery| choices| designs)(?: page)?`), async () => { if ($('#stages').firstElementChild) return false; await open('hologram'); });
 route('hologram', R('(?:(?:use|show|show me|try|pick|choose|select|be|become|turn into|switch to|change to|(?:switch|change|set|turn) (?:the |your )?hologram (?:to|into))\\s+)(.+?)'), async (m, text) => {
-  const H = window.Hologram; if (!H || !/\bhologram\b|^\W*(?:\w+[\s,]+){0,3}?(?:become|turn into|switch to|change to)\b/i.test(text)) return false;
+  const H = window.Hologram; if (!H || /\b(?:interface|look|theme|skin|style)\b/i.test(text) || !/\bhologram\b|^\W*(?:\w+[\s,]+){0,3}?(?:become|turn into|switch to|change to)\b/i.test(text)) return false;
   const what = m[1].replace(/\b(?:the|a|an|hologram)\b/gi, ' ').trim(), d = what.split(/\s+/).length <= 3 && H.designs.find(d => d.words.test(what)); if (!d) return false;
   H.choose(d.id); await tell(`${d.name}, sir.`);
 });

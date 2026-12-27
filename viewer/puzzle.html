@@ -4,6 +4,8 @@
 <body><canvas id="c" aria-label="Jigsaw puzzle"></canvas><input type="file" id="file" accept="image/*">
 <script>
 const GRIDS = {12: [4, 3], 24: [6, 4], 48: [8, 6]}, TOP = 64, FONT = '"Segoe UI",system-ui,sans-serif';
+let SKIN = {}; try { SKIN = JSON.parse(localStorage.getItem('jarvis-colours')) || {}; } catch {}      // the colours of his interface
+const MAIN = SKIN.main || '#e8b765', BACK = SKIN.back || '#2b3038';
 const canvas = document.getElementById('c'), g = canvas.getContext('2d'), file = document.getElementById('file');
 let n = +new URLSearchParams(location.search).get('n'); if (!GRIDS[n]) n = 24;
 let cols, rows, cell, board, W, H, dpr, pieces, order, edges, photo = null, picture, held = null, began = 0, ended = 0, buttons = [], hover = null, dirty = true;
@@ -98,7 +100,7 @@ function resize() {
 // ---- drawing ------------------------------------------------------------------------------
 const placed = () => pieces.filter(q => q.locked).length, secs = () => began ? Math.floor(((ended || performance.now()) - began) / 1000) : 0, clock = () => `${secs() / 60 | 0}:${String(secs() % 60).padStart(2, '0')}`;
 function draw() {
-  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#2b3038'; g.fillRect(0, 0, W, H);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = BACK; g.fillRect(0, 0, W, H);
   g.fillStyle = '#0d0f12'; g.fillRect(board.x - 6, board.y - 6, board.w + 12, board.h + 12); g.strokeStyle = '#59626e'; g.lineWidth = 1.5; g.strokeRect(board.x - 6, board.y - 6, board.w + 12, board.h + 12);
   const put = (q, c) => g.drawImage(c, q.x - cell / 2 - q.pad, q.y - cell / 2 - q.pad, c.width / dpr, c.height / dpr);
   for (const q of order) if (q.locked) put(q, q.set);
@@ -108,9 +110,9 @@ function draw() {
   let x = W - 24; buttons = []; g.font = `15px ${FONT}`; g.textAlign = 'center';
   for (const [t, f, on] of [['Shuffle', () => start()], ['Use my picture', () => file.click()], ['48', () => start(48), n === 48], ['24', () => start(24), n === 24], ['12', () => start(12), n === 12]]) {
     const w = g.measureText(t).width + 26; x -= w; const b = {x, y: 15, w, h: 34, f, t}; buttons.push(b);
-    g.fillStyle = on ? '#e8b765' : hover === t ? '#4a535f' : '#3a424d'; g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, 8); g.fill(); g.fillStyle = on ? '#1c1509' : '#f2f4f7'; g.fillText(t, x + w / 2, 33); x -= 8;
+    g.fillStyle = on ? MAIN : hover === t ? '#4a535f' : '#3a424d'; g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, 8); g.fill(); g.fillStyle = on ? '#1c1509' : '#f2f4f7'; g.fillText(t, x + w / 2, 33); x -= 8;
   }
-  if (ended) { g.fillStyle = '#e8b765'; g.fillRect(0, H - 40, W, 40); g.fillStyle = '#1c1509'; g.font = `600 18px ${FONT}`; g.fillText(`Solved: all ${n} pieces placed in ${clock()}.`, W / 2, H - 19); }
+  if (ended) { g.fillStyle = MAIN; g.fillRect(0, H - 40, W, 40); g.fillStyle = '#1c1509'; g.font = `600 18px ${FONT}`; g.fillText(`Solved: all ${n} pieces placed in ${clock()}.`, W / 2, H - 19); }
 }
 let shown = '';
 function loop() { const t = clock(); if (dirty || t !== shown) { shown = t; dirty = false; draw(); } requestAnimationFrame(loop); }
