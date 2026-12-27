@@ -73,7 +73,11 @@ This Jarvis was not made from scratch. It started by following the channel **Zub
 
 Download Jarvis only from the author's own GitHub page. The setup program is not signed with a paid certificate, so Windows may warn that the publisher is unknown. If you are not sure that a copy is genuine, do not run it.
 
-## 13. The law where you live
+## 13. Changing and sharing the code
+
+The code has the MIT licence, in the file LICENSE. You may use, change and share it under that licence, and nothing in this text takes those rights away. The author is not responsible for changed copies, for what others do with the code, or for the results. If you share a changed version, please say that it is changed and do not present it as the author's own. The licence covers only what is the author's to give, not the work, models or names of others.
+
+## 14. The law where you live
 
 Some countries do not allow every limit written here, and you may have rights that no text can take away. Those rights stay. If one part of this text does not hold, the rest still does. This text may change with a later version; the text that comes with your version is the one that counts for it.
 

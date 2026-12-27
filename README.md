@@ -45,6 +45,10 @@ I did not create this Jarvis from scratch. I started by following the channel **
 
 These names belong to their owners.
 
+## Licence
+
+Jarvis's own code has the [MIT licence](LICENSE): you may use, change and share it, also in your own work, as long as you keep the copyright and licence text with it. What you do with it is your own responsibility. The licence covers only what is the author's to give. It does not cover other makers' programs, AI models, names or lessons; those keep their own terms.
+
 ## Disclaimer
 
 Jarvis is provided "as is", without warranty of any kind. You install and use it at your own risk. To the extent the law allows, the author is not responsible for anything that happens to your computer, files, accounts or data, or for any other loss that comes from installing or using it. Back up important files first.
