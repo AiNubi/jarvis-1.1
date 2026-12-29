@@ -438,7 +438,7 @@ class Browser:
                 return shows.listing()
             if method == "GET" and path == "state" and self.now is self.theatre:
                 up = self.theatre.alive()
-                return {"open": up, "title": self.theatre.title(self.main)[:120] if up and self.main else "", "host": shows.SHOWS[self.theatre.show][0], "show": self.theatre.show}
+                return {"open": up, "title": self.theatre.title(self.main)[:120] if up and self.main else "", "host": shows.SHOWS.get(self.theatre.show, ("",))[0], "show": self.theatre.show}
             if method == "GET" and path == "state":
                 if not self.tab.alive():
                     return {"open": False, "sites": [{"id": k, "name": n} for k, (n, _) in SITES.items()]}
