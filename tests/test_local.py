@@ -179,7 +179,7 @@ with contextlib.redirect_stderr(noise):
         s = shoot("a black hole")
         eq((s["status"], s["say"], s["film"]["studio"], s["steps"]), ("done", shot["say"], "ltx", studios.Ltx.STEPS))
         eq(w.raw("/sim/film/" + s["film"]["id"])[2], FILM)
-        eq([p for p in paths(n) if "/history" not in p], ["POST /api/chat", "GET /api/ps", "POST /api/generate", "GET /system_stats", "GET /object_info/UNETLoader", "GET /object_info/UnetLoaderGGUF", "POST /prompt", "GET /view", "POST /free"])
+        eq([p for p in paths(n) if "/history" not in p], ["POST /api/chat", "GET /api/ps", "POST /api/generate", "GET /system_stats", "GET /object_info/UNETLoader", "GET /object_info/UnetLoaderGGUF", "GET /system_stats", "POST /prompt", "GET /view", "POST /free"])
         eq(next(x for x in log[n:] if x[1] == "/api/generate")[2], {"model": "gemma4:12b", "keep_alive": 0})
         g = next(x for x in log[n:] if x[1] == "/prompt")[2]["prompt"]
         eq((g["video"]["inputs"]["width"], g["video"]["inputs"]["height"], g["video"]["inputs"]["length"]), (640, 352, 121))

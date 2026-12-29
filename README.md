@@ -2,9 +2,9 @@
 
 You can talk to him without the internet: he hears you, thinks and answers on this PC.
 
-Gentle mode is on by itself: he goes easy on the graphics card. "Gentle mode off", or Settings, Graphics, brings the finest hologram back.
+Gentle mode is on by itself: he goes easy on the graphics card, and waits with films, songs and sound effects while the computer is busy or its NVIDIA card is hot, and stops them safely if the card grows too hot or the memory runs out. His colours tell you what he is doing: blue while he thinks, green while he speaks, flashing red while the computer is too busy. "Gentle mode off", or Settings, Graphics, brings the finest hologram back.
 
-New in 1.1: eight new interfaces, eight new holograms, and typing by voice: ask for any page of the menu, then just speak, and he writes it there. "Done" when you are finished.
+New in 1.1: eight new interfaces, eight new holograms, and typing by voice: ask for any page of the menu, then just speak, and he writes it there. "Done" when you are finished. Lists open and are chosen from by voice, and a missing part shows a button to the page it comes from. Films are made on your NVIDIA or AMD Radeon card, never on Intel graphics.
 
 Since 1.0: a menu you can hide, eight holograms to choose from, a calm British voice made on your own PC; lists and a calendar that stay open until you choose.
 

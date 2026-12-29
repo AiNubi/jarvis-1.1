@@ -17,6 +17,7 @@ Jarvis is a personal assistant that floats on the Windows desktop as a moving ho
 | Hide the menu | The menu, or every button, can be hidden and brought back. F2 and Shift+F2 do the same. | "Hide the menu", "hide everything", "show everything" |
 | Sound studio | Music, songs, sound effects and narration in eight voices. | "Make music for a bedtime story" |
 | Typing for you | On every page with a box to type in: ask for the page ("open the story studio"), then just speak, and he writes your words there. Or press the small microphone in the box. | "Type a shy dragon", "type Ana in the name box", "new line", "delete that", "send it", "done" |
+| Lists by voice | On an open page: open a pull-down list and choose from it. What is missing gets a button to the page it comes from. | "Open the list", "choose sound effect", "pick 12 scenes" |
 | Changing what he typed | Erases, replaces, adds, undoes and rewrites the words in the box when you ask. | "Delete the last word", "change dragon to whale", "add blue after shy", "undo", "fix the spelling", "make it shorter" |
 | Recorder | Records the screen, your voice, or both. | "Record my voice" |
 | Make a film | Short films from a description, or in the style of a video link you paste. | "Make a cinematic film of a lighthouse in a storm" |

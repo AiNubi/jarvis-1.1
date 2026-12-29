@@ -14,6 +14,12 @@ STUDIO_NAMES = [("ltx", "LTX 2.5", "Free, on this PC. With sound."), ("minimax-l
 BRAINS = [("ollama", "Local brain", "Free, on this PC."), ("claude", "Claude", "Paid, needs a Claude key. Better at simulations.")]
 
 
+SETUP = "https://github.com/AiNubi/jarvis-1.1-setup/releases/latest"
+GET = {"ltx": ("Get it with Jarvis Setup", SETUP), "minimax-local": ("Get it with SimpliGen", "https://www.simpligen.io/"), "wan": ("Get it with SimpliGen", "https://www.simpligen.io/"),
+       "minimax": ("Get a MiniMax key", "https://platform.minimax.io/console/keys"), "higgsfield": ("Get a Higgsfield key", "https://open.higgsfield.ai/"),
+       "claude": ("Get a Claude key", "https://platform.claude.com/")}      # where a part that is not ready comes from
+
+
 def _price(name):
     if name != "minimax":
         return ""
@@ -56,8 +62,8 @@ class Menu:
         films = sorted(self.lab.camera.films.values(), key=lambda r: -r["at"])
         brain = str((conf.get("model") or {}).get("provider") or "claude").lower()
         return {"studio": str((conf.get("films") or {}).get("provider") or "higgsfield").lower(),
-                "studios": [{"id": i, "name": n, "about": a, "free": i in STUDIOS and STUDIOS[i].FREE, "price": _price(i), "why_not": _why_not(i)} for i, n, a in STUDIO_NAMES],
-                "brain": brain, "brains": [{"id": i, "name": n, "about": a} for i, n, a in BRAINS], "brain_name": model.section("model").get("model"),
+                "studios": [{"id": i, "name": n, "about": a, "free": i in STUDIOS and STUDIOS[i].FREE, "price": _price(i), "why_not": _why_not(i), "get": GET[i]} for i, n, a in STUDIO_NAMES],
+                "brain": brain, "brains": [{"id": i, "name": n, "about": a, "why_not": "" if i != "claude" or str(model.section("model").get("api_key") or model.PLACEHOLDER).strip() != model.PLACEHOLDER else "its key is missing in config.json", "get": GET.get(i)} for i, n, a in BRAINS], "brain_name": model.section("model").get("model"),
                 "adult": session in self.core.brain.adult, "has_adult": bool(local.conf().get("adult_model")),
                 "films": [{k: r.get(k) for k in ("id", "title", "say", "vertical", "model", "studio", "q")} for r in films[:60]]}
 

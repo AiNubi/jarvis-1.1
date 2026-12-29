@@ -12,6 +12,7 @@ import time
 import uuid
 from pathlib import Path
 
+import busy
 import cinema
 import local
 import model
@@ -100,7 +101,7 @@ def length(kind, given, words=""):
 def helper(job, program, wish, out, late, bad):
     """Voices and effects run as programs of their own, so that Jarvis stays small and Stop works at once."""
     p = subprocess.Popen([*map(str, program), str(out)], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, creationflags=HIDDEN)
-    fed, err = json.dumps(wish).encode(), b""
+    fed, err, guard = json.dumps(wish).encode(), b"", busy.Guard()
     while True:
         try:
             _, err = p.communicate(fed, timeout=.3)
@@ -112,6 +113,11 @@ def helper(job, program, wish, out, late, bad):
                 p.kill()
                 p.communicate()
                 raise StudioError(late) if over else Cancelled
+            why = guard.trouble()
+            if why:
+                p.kill()
+                p.communicate()
+                raise StudioError(busy.STOPPED % why)
     if p.returncode or not out.exists():
         print("The sound helper failed:", err.decode("utf-8", "replace")[-1500:], file=sys.stderr)
         raise StudioError("The graphics card ran out of memory for that sound, sir. Close other heavy programs and try again." if b"out of memory" in err.lower() else bad)
@@ -126,6 +132,7 @@ def effect(job, text, secs, out):
     """MOSS-SoundEffect 2.0. It needs the graphics card to itself, so the brain and the film studio let go of it first."""
     if model.is_local():
         local.release()
+    job["at"] += busy.wait(job)                                      # the waiting does not count as work
     try:
         MUSIC.ask("/free", {"unload_models": True, "free_memory": True}, timeout=5)
     except OSError:
@@ -198,7 +205,7 @@ class Sound:
         if len(text) > (TEXT if kind == "voice" else prefs.LONG):
             return {"ok": False, "say": "That is too long for one piece, sir. Give it to me in parts."}
         if missing(kind):
-            return {"ok": False, "say": f"The files for the {NAMES[kind]} are not on this PC yet, sir. Press Health check to see which."}
+            return {"ok": False, "say": f"The files for the {NAMES[kind]} are not on this PC yet, sir. Jarvis Setup adds them.", "get": ("Get it with Jarvis Setup", "https://github.com/AiNubi/jarvis-1.1-setup/releases/latest")}
         cam = self.lab.camera
         with cam.lock:
             if cam.job and cam.job["status"] == "running":

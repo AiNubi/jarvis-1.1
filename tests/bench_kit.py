@@ -209,3 +209,8 @@ Object.defineProperty(window, 'speechSynthesis', {configurable: true, value: {ge
   speak(u) { window.__said.push(u.text); window.__voice = u.voice && u.voice.name; q.push(u); if (q.length === 1) run(); }, cancel() { window.__cuts++; q.forEach(u => clearTimeout(u.__t)); const o = q; q = []; o.forEach(u => u.onerror && u.onerror()); }, addEventListener() {}}});
 window.SpeechSynthesisUtterance = function (t) { this.text = t; }; })();
 """
+
+import studios
+import busy
+LOOK, busy.look = busy.look, lambda: dict(gpu=0, heat=40, cpu=5, free=9, left=20)      # and never wait for the programs of this PC
+studios.USUAL = studios.Path("nowhere")                                # the tests never look at the SimpliGen of this PC

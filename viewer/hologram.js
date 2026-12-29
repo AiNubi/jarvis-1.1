@@ -61,13 +61,13 @@ let sending = false, sent = 0;
 function send(now, spot) {
   if (sending || now - sent < 38) return; sent = now; sending = true;
   if (flat.width !== spot.size) flat.width = flat.height = spot.size;
-  pen.globalAlpha = 1; pen.fillStyle = '#000'; pen.fillRect(0, 0, spot.size, spot.size); pen.globalAlpha = Math.max(shown, .8); pen.drawImage(kit.renderer.domElement, 0, 0, spot.size, spot.size);
+  pen.globalAlpha = 1; pen.fillStyle = '#000'; pen.fillRect(0, 0, spot.size, spot.size); const tint = getComputedStyle(kit.renderer.domElement); pen.filter = tint.filter; pen.globalAlpha = Math.max(shown, .8) * +tint.opacity; pen.drawImage(kit.renderer.domElement, 0, 0, spot.size, spot.size); pen.filter = 'none';
   flat.toBlob(async b => {
     try { const d = await new Promise(f => { const r = new FileReader(); r.onload = () => f(r.result); r.readAsDataURL(b); }); if (desk()) await post('/window/orb', {x: spot.x, y: spot.y, picture: d.split(',')[1]}); } catch {} finally { sending = false; }
   }, 'image/jpeg', .9);
 }
 function frame(now) {
-  const spot = desk(), up = talking || now < until || !!window.Hud?.clean || window.Menu?.state.page === 'hologram'; fit();      // in the clean view and beside the samples he stays
+  const spot = desk(), up = talking || !!document.body.dataset.mood || now < until || !!window.Hud?.clean || window.Menu?.state.page === 'hologram'; fit();      // in the clean view and beside the samples he stays
   if (spot && !up && shown < .02 && reveal >= 1 && now - last < 38) return requestAnimationFrame(frame);      // at rest there is no need for more pictures than the desktop shows
   if (!spot) pace(now - last, now); const dt = Math.min(.05, (now - last) / 1000 || .016); last = now;
   beats = beats.filter(b => now - b.at < 420);

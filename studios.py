@@ -17,12 +17,16 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+import busy
 import local
 import model
 
 
 class StudioError(Exception):
     """str(e) is one plain sentence to speak."""
+
+
+USUAL = Path(os.environ.get("APPDATA") or "nowhere") / "simpligen/engine/models"       # where SimpliGen keeps its film models
 
 
 class Cancelled(Exception):
@@ -65,7 +69,7 @@ class Ltx:
     def more_models():
         """A second folder of models, SimpliGen's by default. Only ever read."""
         given = str(model.section("films").get("extra_models") or "")
-        return Path(given).expanduser() if given else None
+        return Path(given).expanduser() if given else USUAL if USUAL.is_dir() else None
 
     def missing(self):
         """The files that are not there yet."""
@@ -103,6 +107,27 @@ class Ltx:
         c = self.conf()
         return all(json.dumps(c[k]).encode() in seen for k in ("model", "high", "low") if k in c)
 
+    @staticmethod
+    def strongest():
+        """On a PC with several NVIDIA cards the film engine gets the one with the most memory, and sees no other."""
+        try:
+            out = subprocess.run(["nvidia-smi", "--query-gpu=index,memory.total", "--format=csv,noheader,nounits"], capture_output=True, text=True, timeout=10,
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+            cards = [tuple(int(x) for x in line.split(",")) for line in out.splitlines() if line.strip()]
+        except (OSError, ValueError, subprocess.SubprocessError):
+            cards = []
+        return {**os.environ, **({"CUDA_DEVICE_ORDER": "PCI_BUS_ID", "CUDA_VISIBLE_DEVICES": str(max(cards, key=lambda c: c[1])[0])} if cards else {})}
+
+    def real_card(self):
+        """Films are made on an NVIDIA or AMD Radeon card, never on Intel graphics or on the processor alone."""
+        try:
+            seen = json.loads(self.ask("/system_stats")).get("devices") or []
+        except (OSError, ValueError, AttributeError):
+            return
+        if seen and not any(str(d.get("type", "")).lower() == "cuda" and "intel" not in str(d.get("name", "")).lower() for d in seen):      # AMD cards call themselves cuda here too
+            self.sleep()
+            raise StudioError("Films need an NVIDIA or AMD Radeon card, sir, and the film studio found none it can use. I do not make films on Intel graphics.")
+
     def leftover(self, base):
         """Stop a ComfyUI an earlier Jarvis left behind: only the one whose number he wrote down, and only if it still holds the port."""
         try:
@@ -123,6 +148,7 @@ class Ltx:
         base = Path(c["dir"]).expanduser()
         if self.awake():
             if self.offers():
+                self.real_card()
                 return
             self.sleep() if Ltx.process else self.leftover(base)
             time.sleep(1)
@@ -138,7 +164,7 @@ class Ltx:
             Ltx.process = subprocess.Popen(
                 [str(base / "python_embeded" / "python.exe"), "-s", str(base / "ComfyUI" / "main.py"), "--listen", "127.0.0.1", "--port", str(int(c["port"])),
                  "--disable-auto-launch", "--disable-api-nodes", "--reserve-vram", "1.5", "--cache-none", *extra],
-                cwd=base, stdin=subprocess.DEVNULL, stdout=log, stderr=log, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                cwd=base, stdin=subprocess.DEVNULL, stdout=log, stderr=log, env=self.strongest(), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | (busy.LOW if os.name == "nt" and busy.gentle.on() else 0))
         (base / "jarvis-comfyui.pid").write_text(str(Ltx.process.pid))
         atexit.register(self.sleep)
         until = time.time() + self.WAKE_LIMIT
@@ -149,6 +175,7 @@ class Ltx:
                 self.sleep()
                 raise StudioError("The local film studio would not start, sir; the reason is in jarvis-comfyui.log.")
             time.sleep(1)
+        self.real_card()
 
     @staticmethod
     def sleep():
@@ -207,6 +234,7 @@ class Ltx:
         job["step"] = 1
         if model.is_local():
             local.release()                                          # the film needs the whole graphics card
+        limit += busy.wait(job)                                      # something else may need this PC first
         self.wake(job)
         if job["stop"]:
             raise Cancelled
@@ -220,11 +248,19 @@ class Ltx:
         except (OSError, ValueError, KeyError):
             raise StudioError("I could not reach the local film studio, sir.") from None
         job["cancel_url"] = ticket
-        misses = 0
+        misses, guard = 0, busy.Guard()
         while True:
             if job["stop"]:
                 cam.tell_studio(job)
                 raise Cancelled
+            why = guard.trouble()
+            if why:
+                cam.tell_studio(job)
+                try:
+                    self.ask("/free", {"unload_models": True, "free_memory": True})
+                except OSError:
+                    pass
+                raise StudioError(busy.STOPPED % why)
             if time.time() - job["at"] > limit:
                 cam.tell_studio(job)
                 raise StudioError("The film has taken more than twenty-five minutes, sir, so I have stopped it.")

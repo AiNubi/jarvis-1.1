@@ -65,7 +65,7 @@ const chooseIn = s => unfold(s, [...s.options].map(o => [o.textContent, o.value,
 // a text box with names to choose from: a click shows them, typing narrows them
 function offer(i) {
   const words = i.value.trim().toLowerCase(), all = i.names || [], whole = all.some(n => n.toLowerCase() === words);
-  unfold(i, all.filter(n => whole || n.toLowerCase().includes(words)).map(n => [n, n, n.toLowerCase() === words]), v => { i.value = v; });
+  unfold(i, all.filter(n => whole || n.toLowerCase().includes(words)).map(n => [n, n, n.toLowerCase() === words]), v => { i.value = v; i.dispatchEvent(new CustomEvent('chosen', {bubbles: true})); });
 }
 function named(i) { i.classList.add('names'); i.names = []; i.autocomplete = 'off'; i.setAttribute('aria-expanded', 'false'); return list => { i.names = list; if (i.wanted && i.isConnected) offer(i); }; }
 // the same for a date: a month to press a day in; typing the date still works
@@ -116,12 +116,14 @@ function form(label, placeholder, button, send) {
   box.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); f.requestSubmit(); } };
   return {f, box, go};
 }
+// a part that is not here yet: the button opens the page it comes from
+const fetchIt = g => el('a', {className: 'get', href: g[1], target: '_blank', rel: 'noopener noreferrer', textContent: g[0]});
 function choices(title, list, now, pick) {
   const set = el('fieldset', {}, el('legend', {textContent: title}));
   for (const o of list) {
     const r = el('input', {type: 'radio', name: title, checked: o.id === now, onchange: () => pick(o)});
     const about = el('small', {textContent: o.about + (o.price ? ` ${o.price[0].toUpperCase() + o.price.slice(1)}.` : '') + (o.why_not ? ` Not ready: ${o.why_not}.` : '')});
-    set.append(el('label', {className: 'pick' + (o.why_not ? ' off' : '')}, r, el('span', {}, el('b', {textContent: o.name}), about)));
+    set.append(el('label', {className: 'pick' + (o.why_not ? ' off' : '')}, r, el('span', {}, el('b', {textContent: o.name}), about))); if (o.why_not && o.get) set.append(fetchIt(o.get));
   }
   return set;
 }
@@ -185,7 +187,8 @@ const DRAW = {
     const tall = el('input', {type: 'checkbox'});
     const {f, box, go} = form('What should it show? You can also paste a video link and I will make something similar.', 'a lighthouse in a storm', 'Make the film',
       t => { shut(); cut(); show(''); Lab.makeFilm(t, tall.checked, studio); });
-    const label = () => { const s = state.studios.find(s => s.id === studio); go.textContent = s?.free ? 'Make the film, free' : `Make the film, ${s?.price || 'paid'}`; };
+    f.addEventListener('submit', e => { const s = state.studios.find(s => s.id === studio); if (!s?.why_not || !s.get) return; e.preventDefault(); e.stopImmediatePropagation(); window.open(s.get[1], '_blank', 'noopener'); }, true);
+    const label = () => { const s = state.studios.find(s => s.id === studio); go.textContent = s?.why_not && s.get ? s.get[0] : s?.free ? 'Make the film, free' : `Make the film, ${s?.price || 'paid'}`; };
     f.insertBefore(choices('Film model', state.studios, studio, o => { studio = o.id; label(); }), go);
     f.insertBefore(el('label', {className: 'tick'}, tall, 'Vertical, for a phone'), go); label();
     return [f, hint('For VideoExpress, open the Web studio page. It is optional and needs its own paid subscription or licence.')];
@@ -220,7 +223,7 @@ const DRAW = {
   settings() {
     const note = el('p', {className: 'hint'});
     note.setAttribute('role', 'status');
-    const pick = what => async o => { const r = await post('/menu/choose', {what, value: o.id}); if (r.ok && what === 'studio') studio = o.id; note.textContent = r.ok ? `Saved: ${o.name}.` : r.say; };
+    const pick = what => async o => { if (o.why_not) { note.textContent = `${o.name} is not ready: ${o.why_not}. The button below it opens the right page. I keep what you had.`; return; } const r = await post('/menu/choose', {what, value: o.id}); if (r.ok && what === 'studio') studio = o.id; note.textContent = r.ok ? `Saved: ${o.name}.` : r.say; };
     const up = hint('Looking\u2026'), where = el('input', {type: 'text', placeholder: 'https://github.com/you/jarvis'}), go = el('button', {type: 'button', textContent: 'Check for upgrades'});
     up.setAttribute('role', 'status'); where.setAttribute('aria-label', 'GitHub address'); let ready = false;
     get('/update/state').then(s => { up.textContent = s?.version ? 'This version: ' + s.version : ''; where.value = s?.address || ''; });
@@ -288,5 +291,5 @@ const add = (id, label, icon, draw) => { PAGES[id] = label; DRAW[id] = draw; but
 // builds every page without showing it, and names those that fail
 const rehearse = () => { document.body.dataset.rehearsing = '1'; try { return tryAll(); } finally { delete document.body.dataset.rehearsing; } };
 const tryAll = () => Object.keys(PAGES).filter(id => { try { const made = DRAW[id](); made.leave?.(); return !(made.draw || made).length; } catch (e) { console.warn('page', id, e); return true; } }).map(id => PAGES[id]);
-window.Menu = {open, shut, reveal, get shown() { return document.body.classList.contains('menu'); }, kit: {el, hint, form, say, open, shut, add, rehearse, named}, get state() { return {page, studio, ...state}; }};
+window.Menu = {open, shut, reveal, get shown() { return document.body.classList.contains('menu'); }, kit: {el, hint, form, say, open, shut, add, rehearse, named, fetchIt}, get state() { return {page, studio, ...state}; }};
 })();

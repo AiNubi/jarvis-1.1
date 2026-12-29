@@ -1,6 +1,6 @@
 // THE SKILLS: briefing, reminders, files and apps, story studio, YouTube, memory and trip. Their menu pages first, then the words that start them.
 (() => {
-const {el, hint, form, say, open, shut, add, named} = Menu.kit;
+const {el, hint, form, say, open, shut, add, named, fetchIt} = Menu.kit;
 const svg = {briefing: '<circle cx="12" cy="13" r="4"/><path d="M12 3v3M4 13H2M22 13h-2M5 6l2 2M19 6l-2 2M3 20h18"/>', reminders: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M5 3 2 6M19 3l3 3"/>',
   finder: '<path d="M3 6h7l2 2h9v11H3z"/><circle cx="12" cy="13" r="2.500"/><path d="m14 15 2 2"/>', story: '<path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14"/>',
   youtube: '<rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3z"/>', memory: '<path d="M12 4a4 4 0 0 0-7 3 4 4 0 0 0-1 7 4 4 0 0 0 8 4 4 4 0 0 0 8-4 4 4 0 0 0-1-7 4 4 0 0 0-7-3zM12 4v14"/>', trip: '<path d="m3 12 18-8-6 17-4-7z"/>'};
@@ -51,6 +51,7 @@ add('finder', 'Files and apps', svg.finder, () => {
   const which = input('Program', {placeholder: 'Program name'}), apps = named(which);
   get('/find/apps').then(r => apps(r?.apps || []));
   const run = async name => { note.textContent = (await post('/find/app', {name})).say; };
+  which.addEventListener('chosen', () => run(which.value));          // a program picked from the list opens at once
   fill(looked); looked = null; words.rows = 2;
   return [el('form', {className: 'line', onsubmit: e => { e.preventDefault(); which.value.trim() ? run(which.value) : which.focus(); }}, which, el('button', {textContent: 'Open'})),
     el('div', {className: 'tags'}, ...['Filmora', 'SimpliGen'].map(a => btn(a, () => run(a)))), f, note, list, hint('SimpliGen is optional; I work without it. It needs its own paid subscription or licence before I can use it.'), hint('Or say \u201copen Filmora\u201d or \u201cfind my latest thumbnail\u201d. I look at file names only.')];
@@ -102,7 +103,7 @@ add('sound', 'Sound studio', '<path d="M9 18V6l11-2v12"/><circle cx="6.500" cy="
   const note = notice(), list = el('div'), pick = (label, ...o) => { const s = el('select', {}, ...o.map(([v, t]) => el('option', {value: v, textContent: t}))); s.setAttribute('aria-label', label); return s; };
   const kind = pick('What to make', ['music', 'Music without singing'], ['song', 'Song with singing'], ['effect', 'Sound effect'], ['voice', 'Narration']), secs = pick('How long'), voice = pick('Voice'), speed = pick('Speed', [1, 'Normal speed'], [.85, 'Slower'], [1.15, 'Faster']);
   const lyrics = el('textarea', {rows: 4, placeholder: 'Your own words for the song, if you have them'}); lyrics.setAttribute('aria-label', 'Your own words for the song');
-  const {f, box: words, go} = form('Describe it', '', 'Make it', async t => { const k = kind.value; go.disabled = true; const r = await makeSound({kind: k, text: t, seconds: +secs.value, voice: voice.value, speed: +speed.value, lyrics: k === 'song' ? lyrics.value : ''}); note.textContent = r.say; go.disabled = false; last = ''; fill(); });
+  const {f, box: words, go} = form('Describe it', '', 'Make it', async t => { const k = kind.value; go.disabled = true; const r = await makeSound({kind: k, text: t, seconds: +secs.value, voice: voice.value, speed: +speed.value, lyrics: k === 'song' ? lyrics.value : ''}); note.textContent = r.say; if (r.get) note.append(' ', fetchIt(r.get)); go.disabled = false; last = ''; fill(); });
   for (const x of [kind, secs, voice, speed, lyrics]) f.insertBefore(x, x === kind ? f.firstChild : go);
   const LONG = {music: [30, 60, 120, 180, 240], song: [60, 90, 120, 180, 240], effect: [2, 5, 10, 20, 30]}, USUAL = {music: 60, song: 90, effect: 5};
   const look = () => {
@@ -415,9 +416,10 @@ const showOf = t => shows?.called[t.toLowerCase().replace(/\+/g, ' plus').replac
 add('fun', 'Entertainment', '<rect x="2" y="5" width="20" height="13" rx="2"/><path d="m10 9 5 2.500-5 2.500zM8 21h8"/>', () => {
   const what = input('What to look for', {placeholder: 'a film, a song, a team'}), where = el('select'), list = el('div'), note = notice(); where.setAttribute('aria-label', 'Where to look');
   loadShows().then(r => { if (!r) { note.textContent = OLD; return; }
-    where.replaceChildren(...r.shows.filter(s => s.search).map(s => el('option', {value: s.id, textContent: s.name, selected: s.id === 'youtube'})));
+    where.replaceChildren(...r.shows.map(s => el('option', {value: s.id, textContent: s.name, selected: s.id === 'youtube'})));
     list.replaceChildren(...r.groups.flatMap((g, i) => [el('h3', {textContent: g}), el('div', {className: 'tags'}, ...r.shows.filter(s => s.group === i).map(s => btn(s.name, () => Web.open({show: s.id}))))])); });
-  return [el('form', {onsubmit: e => { e.preventDefault(); what.value.trim() ? Web.open({show: where.value, words: what.value}) : what.focus(); }}, el('div', {className: 'line'}, what, el('button', {textContent: 'Find'})), where), note, list,
+  const go = () => { if (where.value) Web.open({show: where.value, words: what.value}); }; where.onchange = go;      // a service picked from the list opens at once, with the search if there is one
+  return [el('form', {onsubmit: e => { e.preventDefault(); go(); }}, el('div', {className: 'line'}, what, el('button', {textContent: 'Find'})), where), note, list,
     hint('Sign in once to each, by yourself. Paid services need your own subscription. I only place the window: I cannot see or press anything in it. Say \u201cwatch Netflix\u201d, \u201cplay jazz on Spotify\u201d or \u201cclose the browser\u201d.')];
 }, 'sims');
 

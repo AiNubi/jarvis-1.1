@@ -87,7 +87,7 @@ function hear(text) {
   const called = NAME.test(text), said = called ? text.replace(NAME, '').trim() : text; if (!said) return true;
   if (window.Hud?.asked(said) || window.Hud?.closes(said)) { end(); return false; }      // another page, or away with this one
   const key = window.Hud?.button(said); if (key) { end(); ask('press ' + key); return true; }      // "Write the script": the button of that name
-  if (/^\W*(?:press|click|tap|tick|untick) /i.test(said)) { end(); return false; }
+  if (/^\W*(?:press|click|tap|tick|untick) /i.test(said) || window.Hud?.choice(said) || window.Hud?.lists(said)) { end(); return false; }
   if (TYPE.test(said)) { const more = said.replace(TYPE, ''); if (more) put(box, more); paint(); return true; }
   if (edit(box, said)) { paint(); return true; }
   if (called) { end(); return false; }                              // "Jarvis, ..." is an order, not something to write

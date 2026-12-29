@@ -261,7 +261,7 @@ def make_server(brain=None, port=PORT, modules=None):
         import browser
         import ears
         import finder
-        import gentle
+        import busy, gentle
         import hands_drive
         import health
         import menu
@@ -289,6 +289,7 @@ def make_server(brain=None, port=PORT, modules=None):
         modules["/web/"] = web = browser.Browser()
         modules["/voice/"] = voice.Voice()
         modules["/gentle/"] = gentle.Gentle(home)
+        modules["/busy/"] = busy.Busy()
         modules["/edits/"] = edits.Edits()
         modules["/vitals/"] = vitals.Vitals()
         modules["/ears/"] = ears.Ears()

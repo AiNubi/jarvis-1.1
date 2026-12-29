@@ -1,7 +1,7 @@
 """Gentle mode: Jarvis draws himself without working the graphics card hard.
 
 On unless the user turns it off (settings.json, "gentle"). His window is drawn by the PC's built-in graphics where there are any, at most thirty pictures a second,
-the hologram is never finer than the screen, and simulations are drawn a little coarser on very large screens. His brain and the films are not changed by it.
+the hologram is never finer than the screen, and simulations are drawn a little coarser on very large screens. Before a film, a song or a sound effect he waits while the PC is busy (busy.py). His brain and the films themselves are not changed by it.
 """
 import json
 from pathlib import Path

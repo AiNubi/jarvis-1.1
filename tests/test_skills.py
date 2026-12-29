@@ -550,7 +550,7 @@ def main():
             ask("open Filmora", "open Wondershare Filmora 16")
             ask("could you launch simply gen", "open SimpliGen")
             ask("open OBS", "no program called OBS")
-            eq(len(launched) - n, 2)
+            eq(len(launched) - n, 3)
             ask("good morning", "Moon base opens")
             ask("what do you remember about me", "nothing about yourself")
             ask("my trip", "Test Air 13")
