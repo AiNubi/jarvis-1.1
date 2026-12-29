@@ -93,7 +93,7 @@ function name(text, model) { ui.title.textContent = text || ''; ui.model.textCon
 function loadWindow() {
   const f = el('iframe');
   f.setAttribute('sandbox', 'allow-scripts allow-pointer-lock'); f.title = 'Simulation'; f.referrerPolicy = 'no-referrer';
-  f.src = `/sim/w/${sim.id}?v=${sim.v}`;
+  f.src = `/sim/w/${sim.id}?v=${sim.v}${window.Gentle ? '&gentle=1' : ''}`;
   const old = frame; frame = f; ui.room.append(f); old?.remove();
   readyAt = 0; fixing = false; clearTimeout(watchdog); clearTimeout(thumbTimer);
   let waited = 0;                                                  // a hidden tab draws no frames, so its time does not count

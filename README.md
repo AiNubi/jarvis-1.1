@@ -2,11 +2,32 @@
 
 You can talk to him without the internet: he hears you, thinks and answers on this PC.
 
+Gentle mode is on by itself: he goes easy on the graphics card. "Gentle mode off", or Settings, Graphics, brings the finest hologram back.
+
 New in 1.1: eight new interfaces, eight new holograms, and typing by voice: ask for any page of the menu, then just speak, and he writes it there. "Done" when you are finished.
 
 Since 1.0: a menu you can hide, eight holograms to choose from, a calm British voice made on your own PC; lists and a calendar that stay open until you choose.
 
 A local butler for Windows: a morning briefing, reminders, notes, news, phone calls, texts, files and apps, children's stories, music, sound effects and narration, a screen and voice recorder, streaming and music services, YouTube numbers, films, simulations and 3D objects. He floats on the desktop with no background; his page is http://127.0.0.1:4700.
+
+## STOP: check your computer first
+
+> [!WARNING]
+> **DO NOT INSTALL JARVIS 1.1 ON A COMPUTER WITH LOW VIDEO MEMORY (VRAM).**
+> With less than 8 GB of VRAM, or without an NVIDIA card, he can be very slow, freeze the screen or crash the computer. He has not been tested on such computers.
+
+| | Minimum | For films, music and sound effects |
+|---|---|---|
+| Windows | Windows 11, 64-bit, or an up-to-date Windows 10 | the same |
+| Memory (RAM) | 16 GB | 32 GB is better |
+| Graphics card | NVIDIA with 8 GB of VRAM | NVIDIA with 12 GB of VRAM or more |
+| Free space | about 18 GB | up to about 132 GB for everything |
+
+Tested only on one PC: NVIDIA RTX 5080 (16 GB of VRAM), 31 GB of usable memory. Meeting the minimum is no promise that he runs well on yours.
+
+**How to check your VRAM:** press Ctrl+Shift+Esc, choose Performance, then GPU, and read "Dedicated GPU memory". Your RAM is under Memory.
+
+**Know what you are doing.** This is a free hobby project from GitHub, not a shop product, and nobody can promise support. This page holds the program code, for people who can work with Python and Git; everyone else should use the [setup program](https://github.com/AiNubi/jarvis-1.1-setup). Back up your files first. If you are not sure, do not install it, or ask someone who knows computers. **By downloading or installing Jarvis you accept that you do so at your own risk**, as written in the [disclaimer](DISCLAIMER.md).
 
 ## Credit
 

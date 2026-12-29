@@ -146,7 +146,7 @@ def suite(name):
 def main():
     offline = "--offline" in sys.argv
     with ThreadPoolExecutor(3) as pool:                             # three at a time keeps the timing checks honest
-        jobs = [pool.submit(suite, n) for n in ("lab", "core", "bench", "camera", "hands", "puzzle", "local", "skills", "ears")]
+        jobs = [pool.submit(suite, n) for n in ("lab", "core", "bench", "camera", "hands", "puzzle", "local", "skills", "ears", "gentle")]
         if not offline:
             print("LIVE")
             own = None

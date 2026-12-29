@@ -233,8 +233,17 @@ const DRAW = {
     };
     const upgrades = el('form', {onsubmit: async e => { e.preventDefault(); up.textContent = (await post('/update/link', {address: where.value})).say; }}, el('span', {textContent: 'Upgrades from GitHub'}), el('div', {className: 'line'}, where, el('button', {textContent: 'Link'})), go, up);
     return [choices('Brain', state.brains, state.brain, pick('brain')), choices('Usual film model', state.studios, state.studio, pick('studio')), note,
+      choices('Graphics', [{id: 'on', name: 'Gentle', about: 'Goes easy on the graphics card. Best for most PCs.'}, {id: 'off', name: 'Finest', about: 'The finest hologram and full speed. Works the graphics card hard.'}], window.Gentle ? 'on' : 'off', async o => { note.textContent = (await gentle(o.id === 'on')).say; }),
       el('button', {type: 'button', textContent: 'Restart Jarvis', onclick: () => Menu.reborn(note)}), el('button', {type: 'button', textContent: 'Test my voice', onclick: () => { shut(); cut(); tell('Good evening, sir. All systems are online, and I am at your service.'); }}), el('hr'), upgrades];
   }};
+
+async function gentle(on) {
+  const r = await post('/gentle/choose', {on}); if (r.ok) window.Gentle = r.on; return {say: r.say || 'I could not change that, sir.'};
+}
+// Spoken or typed: "gentle mode", "turn gentle mode off".
+route('gentle mode', /^\W*(?:(?:ok|okay|now|please|jarvis|can you|could you|turn|switch|go|put|set|use|start|stop|leave|exit|on|off|to|into|in|the|your)[\s,]+)*gentle mode(?:\s+(?:on|off))?(?:[\s,]+(?:please|now|jarvis|sir))*\W*$/i, async (m, text) => {
+  const r = await gentle(!/\b(?:off|stop|leave|exit)\b/i.test(m[0])); if (Menu.state.page === 'settings') open('settings'); await tell(r.say);
+});
 
 // Spoken or typed: "what's the news", "tech news", "news about space", "call Ana", "dial 555 0100".
 const PLEASE = '^\\W*(?:(?:ok|okay|now|please|jarvis|can you|could you)[\\s,]+)*', END = '(?:[\\s,]+(?:please|now|today|jarvis|sir))*\\W*$';

@@ -13,6 +13,8 @@ import cdp  # noqa: E402
 import ears  # noqa: E402
 import sound  # noqa: E402
 
+# Tests draw the hologram on the processor, which starves the pretend microphone until it loses sound. Four pictures a second leave it room; the hearing itself is not touched.
+CALM = SPEECH_STUB + ";{ const wait = {}; let n = 0; window.requestAnimationFrame = f => { const k = ++n; wait[k] = setTimeout(() => { delete wait[k]; f(performance.now()); }, 250); return k; }; window.cancelAnimationFrame = k => { clearTimeout(wait[k]); delete wait[k]; }; }"
 w = World(lambda body: "NOTES: none\nIt is far, sir.")
 mod = w.srv.modules["/ears/"]
 HAVE = not mod.why() and not sound.missing("voice")
@@ -57,6 +59,34 @@ def server():
     w.write()
 
 
+def tapping():
+    """Knocks on the desk and a quiet television: they do not wake him, they do not hold up the answer, and they are not read as your words."""
+    r, rate = np.random.default_rng(5), 16000
+    t = np.arange(1900) / rate
+    knock = np.sin(2 * np.pi * 190 * t) * np.exp(-t / .018) + r.normal(0, .5, len(t)) * np.exp(-t / .004)
+    taps = np.zeros(rate * 10)
+    for at in range(3000, len(taps) - 2000, 5300):
+        taps[at:at + len(t)] += knock / np.abs(knock).max() * r.uniform(.15, .4)
+    you, tv = np.zeros(len(taps)), np.resize(speech("Tell me the latest news about space", "bf_emma"), len(taps)) * .06
+    line = speech("What is a black hole?")
+    you[rate * 2:rate * 2 + len(line)] = line
+    with cdp.Chrome(400, 300) as c:
+        p = c.page()
+        p.js((Path(ears.__file__).parent / "viewer/ears.js").read_text(encoding="utf-8").replace("const LocalEars =", "window.LocalEars =") + ";0")
+        for x, starts in ((taps, 0), (you + taps, 1), (you + tv, None)):
+            x = x + r.normal(0, .0008, len(x))
+            got = p.js("""(() => { const s = atob('%s'), f = new Float32Array(s.length / 2); for (let i = 0; i < f.length; i++) { const v = s.charCodeAt(2 * i) | s.charCodeAt(2 * i + 1) << 8; f[i] = (v > 32767 ? v - 65536 : v) / 32768; }
+              const e = new LocalEars(), out = []; let n = 0; Object.assign(e, {on: true, turn: 1, past: [], floor: -60, near: -99, quiet: 0, sent: {then(g) { g(); return this; }}, onspeechstart() { n++; }}); e.reset();
+              let k = 0; e.send = (t, final) => { if (final) out.push([k, t.blocks.length]); return Promise.resolve(); }; for (; (k + 1) * 512 <= f.length; k++) e.block(f.slice(k * 512, k * 512 + 512)); return {out, n}; })()""" % pcm(x))
+            if starts is not None:
+                eq(got["n"], starts)
+            if starts != 0:
+                heard = [mod.read(x[max(0, k - n + 1) * 512:(k + 1) * 512].astype("float32"), True) for k, n in got["out"]]
+                assert "what is a black hole" in " ".join(heard).lower(), heard
+            if starts == 1:
+                assert got["out"][0][0] * 512 / rate < 2 + len(line) / rate + 1, got
+
+
 def page():
     quiet = lambda s: np.zeros(int(16000 * s))
     x = np.concatenate([quiet(7), speech("How far away is the moon?"), quiet(5), speech("Hide the menu", "bf_emma"), quiet(60)])
@@ -71,7 +101,7 @@ def page():
     finally:
         cdp.subprocess.Popen = real
     with c:
-        p = c.page(w.url + "/", SPEECH_STUB)
+        p = c.page(w.url + "/", CALM)
         p.until("!!(window.Menu && window.Hologram && window.Galaxy)", 40, "the page without internet")
         eq(p.js("performance.getEntriesByType('resource').map(r => r.name).filter(n => /^https?:/.test(n) && !n.startsWith(location.origin))"), [])
         p.click(640, 300)
@@ -97,7 +127,7 @@ def typing():
     finally:
         cdp.subprocess.Popen = real
     with c:
-        p = c.page(w.url + "/", SPEECH_STUB)
+        p = c.page(w.url + "/", CALM)
         p.until("!!(window.Menu && window.Typing && window.Hologram)", 40)
         p.click(640, 300)
         p.js("window.__asked = []; const real = ask; ask = (t, ...r) => { __asked.push(t); return real(t, ...r); }; Menu.open('story'); 0")
@@ -125,7 +155,7 @@ def asked_aloud():
     finally:
         cdp.subprocess.Popen = real
     with c:
-        p = c.page(w.url + "/", SPEECH_STUB)
+        p = c.page(w.url + "/", CALM)
         p.until("!!(window.Menu && window.Typing && window.Hologram)", 40)
         p.click(640, 300), p.js("Ears.start(true); 0")
         p.until("Menu.state.page === 'story' && Typing.on", 40)
@@ -137,6 +167,7 @@ def asked_aloud():
 check("EARS drops film subtitles and stutters", tidy)
 if HAVE:
     check("EARS turns speech into text on this PC, and noise into nothing", server)
+    check("EARS is not woken or held up by tapping and a quiet television", tapping)
     check("EARS hears a question and an order through the page, with no internet and without Google", page)
     check("EARS writes what you say into a box on a menu page", typing)
     check("EARS opens a page when asked aloud, and types what is said next", asked_aloud)

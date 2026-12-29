@@ -299,11 +299,12 @@ def start():
         return False
     allow_microphone()
     memory(film=False)
+    import gentle
     x, y, cx, cy = spot()
     side, top = edge()
     subprocess.Popen([str(exe), f"--app={PAGE}", f"--user-data-dir={PROFILE}", f"--window-position={x - side},{y - top}", f"--window-size={cx + 2 * side},{cy + top + side}", "--no-first-run", "--no-default-browser-check",
                       "--auto-select-desktop-capture-source=Entire screen",        # Record screen starts at once; only his own page is ever in this window
-                      "--autoplay-policy=no-user-gesture-required", "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows"])
+                      "--autoplay-policy=no-user-gesture-required", "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows", *gentle.flags()])
     end = time.time() + 25
     while not find() and time.time() < end:
         time.sleep(.1)

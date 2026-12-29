@@ -20,7 +20,7 @@ THREE_VERSION = "0.188.0"
 CSP = ("default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; "
        "img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; worker-src blob:; "
        "frame-src 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts allow-pointer-lock")
-WINDOW = (Path(__file__).resolve().parent / "sim_window.html").read_text(encoding="utf-8")
+WINDOW = (Path(__file__).resolve().parent / "sim_window.html").read_text(encoding="utf-8").replace("__GENTLE__", (Path(__file__).resolve().parent / "viewer" / "gentle.js").read_text(encoding="utf-8").strip())
 DEFAULTS = {"model": "claude-opus-5-6", "fallback": "claude-opus-5-5", "effort": "low", "talk_effort": "low",
             "dir": "~/jarvis-lab"}
 PULLING_UP = "Pulling it up now, sir."

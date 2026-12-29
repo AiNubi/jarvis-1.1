@@ -88,8 +88,15 @@ class Ears:
         when the answer looks doubtful, a whole sentence is read again the long way."""
         from faster_whisper.vad import VadOptions, get_speech_timestamps
         reader = self.load()
-        if not get_speech_timestamps(sound, VadOptions(min_silence_duration_ms=400, speech_pad_ms=200)):
+        voice = get_speech_timestamps(sound, VadOptions(min_silence_duration_ms=400, speech_pad_ms=200))
+        if not voice:
             return ""                                                # a door, a fan, a keyboard: no voice in it
+        level = [float((sound[p["start"]:p["end"]] ** 2).mean()) for p in voice]
+        voice = [p for p, v in zip(voice, level) if v > max(level) / 63]      # 18 dB quieter than you: somebody else, far away
+        only = sound * 0                                             # taps before, between and after the words are silenced
+        for part in voice:
+            only[part["start"]:part["end"]] = sound[part["start"]:part["end"]]
+        sound = only
         seconds = len(sound) // RATE + ROOM
         text, sure = self.look(reader, sound, min(seconds, LONGEST), final)
         if not sure and final and seconds < LONGEST:

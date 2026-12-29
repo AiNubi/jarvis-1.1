@@ -3,6 +3,10 @@
 <style>html,body{margin:0;height:100%;background:#05070a;overflow:hidden}canvas{display:block}</style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@__THREE__/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@__THREE__/examples/jsm/"}}</script>
 <script>
+window.Gentle = new URLSearchParams(location.search).has('gentle');
+__GENTLE__
+// Gentle mode: about as many dots as a 2560 x 1440 screen, however large this one is.
+{ const real = window.devicePixelRatio; if (window.Gentle) Object.defineProperty(window, 'devicePixelRatio', {configurable: true, get: () => Math.min(real, 1, Math.sqrt(3686400 / Math.max(1, innerWidth * innerHeight)))}); }
 (() => {
   // THE BRIDGE. Everything in here runs before the simulation; the page outside is reached only by postMessage.
   const HOST = location.origin, FIRST_LINE = __FIRST_LINE__, page = window.parent;

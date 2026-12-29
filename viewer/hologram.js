@@ -49,9 +49,9 @@ const desk = () => window.Desk?.spot, flat = document.createElement('canvas'), p
 // HOW FINE. Up to the detail of an 8K screen (4320 dots high), whatever the screen is. He begins plainly and climbs a step while the picture stays smooth; when it does not, he goes back one and waits before trying again.
 let step = 0, quick = 0, slow = 0, wait = 0; try { step = Math.min(3, +localStorage.getItem('jarvis-hologram-detail') || 0); } catch {}
 const plain = () => desk() ? 1 : Math.min(devicePixelRatio, 1.5);
-function detail(size) { const low = plain(), top = Math.max(low, Math.min(4320 / innerHeight, 3600 / size)); return low + (desk() ? Math.min(1, step) : (top - low) * step / 3); }
+function detail(size) { if (window.Gentle) return Math.min(plain(), devicePixelRatio); const low = plain(), top = Math.max(low, Math.min(4320 / innerHeight, 3600 / size)); return low + (desk() ? Math.min(1, step) : (top - low) * step / 3); }
 function pace(ms, now) {
-  if (ms > 250 || document.hidden) return; if (ms < 21) { quick++; slow = Math.max(0, slow - .5); } else if (ms > 27) { slow++; quick = 0; }
+  if (ms > 250 || document.hidden || window.Gentle && !window.Light) return; if (ms < 21) { quick++; slow = Math.max(0, slow - .5); } else if (ms > 27) { slow++; quick = 0; }
   const to = slow > 14 && step ? step - 1 : quick > 45 && step < 3 && now > wait ? step + 1 : step; if (to === step) return;
   if (to < step) wait = now + 60000; step = to; quick = slow = 0; try { localStorage.setItem('jarvis-hologram-detail', step); } catch {}
 }
