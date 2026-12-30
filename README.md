@@ -10,6 +10,10 @@ Since 1.0: a menu you can hide, eight holograms to choose from, a calm British v
 
 A local butler for Windows: a morning briefing, reminders, notes, news, phone calls, texts, files and apps, children's stories, music, sound effects and narration, a screen and voice recorder, streaming and music services, YouTube numbers, films, simulations and 3D objects. He floats on the desktop with no background; his page is http://127.0.0.1:4700.
 
+## Found an error?
+
+Ask your own AI assistant to help you fix it, then run Jarvis again. The code is open. Once he is installed, you can improve him your own way, or wait for the next version. A new version replaces his program files, so keep a copy of your own changes.
+
 ## STOP: check your computer first
 
 > [!WARNING]
