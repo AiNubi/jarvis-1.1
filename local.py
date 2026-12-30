@@ -30,6 +30,8 @@ def _error(err, name):
 
 def _said(message, name, code=None):
     low = message.lower()
+    if "tool" in low and ("json" in low or "invalid argument" in low):    # the model wrote its answer in a form that cannot be read
+        return model.ModelError("garbled", "My answer came out garbled, sir; please ask me again.")
     if code == 404 or "not found" in low:
         return model.ModelError("no_local_model", f"The local model {name} is not installed; run: ollama pull {name}")
     if "context" in low or "too long" in low or "truncat" in low:
@@ -113,6 +115,15 @@ def _dropped():
 
 
 def claude(system, messages, tools=None, name=None, effort=None, max_tokens=2000):
+    for left in (2, 1, 0):                                           # a garbled answer is a slip of the model: the next one is usually fine
+        try:
+            return _once(system, messages, tools, name, effort, max_tokens)
+        except model.ModelError as e:
+            if e.kind != "garbled" or not left:
+                raise
+
+
+def _once(system, messages, tools, name, effort, max_tokens):
     name, res = _open(system, messages, tools, name, effort, max_tokens, False)
     try:
         with res:

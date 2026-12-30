@@ -16,12 +16,31 @@ shot = {"title": "Black Hole", "still": "A black hole. no text, no watermark, no
 
 
 def ollama(body):
+    if st.get("garbled"):
+        st["garbled"] -= 1
+        return 500, {"error": "invalid arguments in call to tool \"story\": invalid character 'V' after object key:value pair repair failed to produce valid JSON arguments."}
     if st["ollama"]:
         return st["ollama"]
     names = {t["function"]["name"] for t in body.get("tools") or []}
     if "shot" in names:
         return 200, {"message": {"content": "", "tool_calls": [{"id": "c1", "function": {"name": "shot", "arguments": shot}}]}, "done_reason": "stop"}
     return 200, {"message": {"content": "NOTES: 0\nAt seven, sir."}, "done_reason": "stop"}
+
+
+def garbled():
+    tool = [{"name": "shot", "description": "x", "input_schema": {"type": "object"}}]
+    asked = lambda: sum(1 for x in log if x[1] == "/api/chat")
+    st["ollama"], n, st["garbled"] = None, asked(), 2
+    r = local.claude("s", [{"role": "user", "content": "a film"}], tools=tool, name="gemma4:12b")
+    assert r["content"][0]["name"] == "shot" and asked() == n + 3, "a garbled answer was not asked for again"
+    n, st["garbled"] = asked(), 9
+    try:
+        local.claude("s", [{"role": "user", "content": "a film"}], tools=tool, name="gemma4:12b")
+        raise AssertionError("nine garbled answers were accepted")
+    except local.model.ModelError as e:
+        assert "garbled" in str(e) and "JSON" not in str(e) and asked() == n + 3, e
+    finally:
+        st["garbled"] = 0
 
 
 class Everything(BaseHTTPRequestHandler):
@@ -545,6 +564,7 @@ with contextlib.redirect_stderr(noise):
     check("H3 the key placeholder, the request, the price, the failures, the limit", minimax)
     check("FILMS a wrong studio name is one plain line", wrong_word)
     check("LOCAL take-over: points are scaled, bad ones refused, the screen shown after each action", hands)
+    check("LOCAL a garbled answer is asked for again, and never read out as a technical error", garbled)
     check("SWITCH one word in config.json brings Claude back", back)
 
 
