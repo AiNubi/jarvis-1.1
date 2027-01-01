@@ -204,6 +204,12 @@ with Chrome() as chrome:
     p.until("!!(window.Lab && window.Galaxy && window.Takeover)", 40)
     p.click(640, 300)
 
+    def go():
+        p.until("Takeover.waiting && !document.querySelector('#drive-go').hidden")
+        time.sleep(.3)
+        x, y = p.js("(() => { const r = document.querySelector('#drive-go').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()")
+        p.click(x, y)
+
     def words():
         n = len(w.claude.seen)
         p.js("ask('Take over and open the calculator.'); 0")
@@ -211,7 +217,12 @@ with Chrome() as chrome:
         time.sleep(.4)
         assert len(w.claude.seen) == n and "open the calculator" in p.js("__said.at(-1)"), "he started without being told"
         script.extend([turn(act("screenshot"), text="Looking first."), turn(act("left_click", coordinate=[5, 5]), text="Opening it.")])
-        p.js("ask('go ahead'); 0")
+        p.js("ask('go ahead'); 0")                                  # a voice alone never starts him, and neither does a click made by a program
+        p.until("__said.at(-1).includes('your own click')")
+        p.js("document.querySelector('#drive-go').click(); 0")
+        time.sleep(.4)
+        assert p.js("Takeover.waiting") and len(w.claude.seen) == n, "he started without a real click"
+        go()
         p.until("__said.at(-1) === 'All finished, sir.'", 15)
         said = p.js("__said.slice(__said.findIndex(s => s.includes('at the wheel')))")
         assert said[0] == "Opus 5.6 at the wheel, sir." and "Opening it." in said, said
@@ -223,7 +234,8 @@ with Chrome() as chrome:
 
     def halt():
         script.extend([turn(act("wait", duration=30))] * 3)
-        p.js("ask('do this for me: tidy the desktop').then(() => ask('go ahead')); 0")
+        p.js("ask('do this for me: tidy the desktop'); 0")
+        go()
         p.until("Takeover.watching && document.querySelector('#drive-log').textContent.includes('Waiting')")
         p.js("ask('stop'); 0")
         p.until("__said.at(-1) === 'Stopping there, sir. The mouse is yours.'", 5)
@@ -235,6 +247,7 @@ with Chrome() as chrome:
         eq(opened, [w.url + "/puzzle.html?n=24"])
         opened.clear()
         p.js("ask('Solve this puzzle.'); 0")
+        go()
         p.until("__said.includes('Opus 5.6 at the wheel, sir. No picture on the box, so I shall work it out from the pieces.')")
         p.until("__said.at(-1) === 'All finished, sir.'", 15)
         eq(len(opened), 1)                                          # not on screen yet, so he opened one first

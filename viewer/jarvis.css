@@ -24,7 +24,7 @@ button[aria-pressed=true]{background:var(--gold);color:#17110a;border-color:var(
 #mic{padding:7px 10px;display:flex;align-items:center}#mic.on{background:#6fd39a;color:#08130c}
 .card{position:fixed;top:20px;right:20px;z-index:50;width:300px;background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
 .row{display:flex;justify-content:space-between;gap:10px}
-#drive ol{list-style:none;margin:8px 0;padding:0;max-height:38vh;overflow:auto;font-size:13px;color:var(--dim)}#drive li.say{color:var(--ink);margin-top:4px}
+#drive ol{list-style:none;margin:8px 0;padding:0;max-height:38vh;overflow:auto;font-size:13px;color:var(--dim)}#drive li.say{color:var(--ink);margin-top:4px}#drive-go{margin-right:10px}#drive-go[hidden]{display:none}
 
 .stage{position:fixed;inset:0;z-index:20;background:#05070a}
 .stage iframe,.stage canvas.view,.stage video.film{position:absolute;inset:0;width:100%;height:100%;border:0}

@@ -150,7 +150,8 @@ with contextlib.redirect_stderr(noise):
     def adult():
         w.conf["ollama"]["adult_model"] = "wild:12b"
         w.write()
-        assert "is on" in w.post("/chat", {"message": "Jarvis, adult mode on", "session": "a"})["answer"]
+        assert "your own click" in w.post("/chat", {"message": "Jarvis, adult mode on", "session": "a"})["answer"] and "a" not in w.brain.adult, "a voice turned adult mode on"
+        assert "is on" in w.post("/menu/adult", {"session": "a"})["say"]
         r = w.post("/chat", {"message": "When does the shop open?", "session": "a"})
         body = json.dumps(log[-1][2])
         eq((r["model"], r["nodes"], log[-1][2]["model"]), ("wild:12b", [], "wild:12b"))

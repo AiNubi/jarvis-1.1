@@ -521,7 +521,10 @@ def main():
                 ask("in artistly, make a poster of a red kite", "I am to make a poster of a red kite")
                 eq(went, ["https://app.videoexpress.ai/", "https://app.artistly.ai/"])
                 assert p.js("Web.on && !!document.querySelector('.web-slot')")
-                ask("go ahead", "My browser is closed")
+                ask("go ahead", "your own click")
+                x, y = p.js("(() => { const r = document.querySelector('#drive-go').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()")
+                p.click(x, y)
+                p.until("document.querySelector('#answer').textContent.includes('My browser is closed')", 10)
                 ask("close the browser", "You stay signed in")
                 seen, real_launch = [], tab.theatre.launch
                 tab.theatre.launch, tab.theatre.alive = lambda url: seen.append(url), lambda: True

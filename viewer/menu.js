@@ -218,7 +218,7 @@ const DRAW = {
   adult() {
     if (!state.has_adult) return [hint('No adult brain is set in config.json.')];
     return [hint(state.adult ? 'Adult mode is on. This brain is uncensored and cannot see your notes.' : 'An uncensored chat for adults only, on this PC. It cannot see your notes, and it can get facts wrong.'),
-      el('button', {type: 'button', className: 'go', textContent: state.adult ? 'Turn adult mode off' : 'I am an adult, turn it on', onclick: () => say('adult mode ' + (state.adult ? 'off' : 'on'))})];
+      el('button', {type: 'button', className: 'go', textContent: state.adult ? 'Turn adult mode off' : 'I am an adult, turn it on', onclick: async e => { if (state.adult) return say('adult mode off'); if (!e.isTrusted) return; shut(); const r = await post('/menu/adult', {session: SESSION}); await tell(r?.say || 'That did not work, sir.'); }})];
   },
   settings() {
     const note = el('p', {className: 'hint'});

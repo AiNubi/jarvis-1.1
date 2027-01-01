@@ -380,7 +380,7 @@ class Driver:
                 if not task:
                     return {"ok": False, "say": "Take over and do what, sir?"}
                 self.pending, self.web = task, body.get("where") == "browser"
-                return {"ok": True, "say": f"I am to {task.rstrip('.')}. Say go ahead when you are ready, sir."}
+                return {"ok": True, "say": f"I am to {task.rstrip('.')}. Press Go ahead on the screen when you are ready, sir."}
             if path == "go":
                 task, self.pending = self.pending, None
                 if not task:

@@ -107,7 +107,7 @@ route('press', S('(press|click(?: on)?|tap|push|hit|tick|untick|check|uncheck)(?
   if (!Menu.state.page || !free()) return false; const want = plain(m[2]), sheet = $('#sheet'), tick = /tick|check/i.test(m[1]);
   const all = [...sheet.querySelectorAll('button,label.tick')].filter(e => e.offsetParent && !e.disabled).map(e => [plain(e.textContent), e]).filter(([t]) => t && (t === want || want.length > 3 && t.startsWith(want))), exact = all.filter(([t]) => t === want), got = exact.length ? exact : all;
   if (!got.length) return false; const [name, e] = got[0], box = e.matches('label') && e.querySelector('input');
-  if (/\b(?:delete|forget|erase|remove|send|call|pay)\b/.test(name)) { await tell('That one I leave to your own hand, sir.'); return; }
+  if (/\b(?:delete|forget|erase|remove|send|call|pay|buy|upload|publish|adult|go ahead)\b/.test(name)) { await tell('That one I leave to your own hand, sir.'); return; }
   if (new Set(got.map(g => g[0])).size > 1 || got.length > 1) { await tell('There are several like that, sir. Please press the one you mean.'); return; }
   cut(); if (box) { const on = !/^un/i.test(m[1]); if (!tick || box.checked !== on) box.click(); } else e.click();
 });

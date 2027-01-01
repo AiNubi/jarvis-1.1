@@ -28,8 +28,8 @@ Jarvis is a personal assistant that floats on the Windows desktop as a moving ho
 | 3D objects | Designs objects and saves them for 3D printing. | "Make me a 3D model of a box with a lid" |
 | Notes and memory | Keeps what you tell him, in files on your PC. | "What do you remember about me?" |
 | My trip | Keeps your flights and hotel at hand. | "My trip" |
-| Take over | Uses the mouse and keyboard for a task, after you say go ahead. | "Take over and open the calculator" |
-| Adult mode | An uncensored chat brain for adults. Off, and not installed, unless you ask. | "Adult mode on" |
+| Take over | Uses the mouse and keyboard for a task, after you press Go ahead. | "Take over and open the calculator" |
+| Adult mode | An uncensored chat brain for adults. Off, and not installed, unless you ask. | Menu, Adult mode, and press the button. "Adult mode off" |
 | Health check | Tests every part, repairs what is safe to repair and explains the rest. | "Check everything" |
 
 **The window.** Full screen or small, without background or outlines. **Night** puts black behind him. **PC screen** hides him behind a round J button.

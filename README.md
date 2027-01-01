@@ -12,7 +12,9 @@ A local butler for Windows: a morning briefing, reminders, notes, news, phone ca
 
 ## Found an error?
 
-Ask your own AI assistant to help you fix it, then run Jarvis again. The code is open. Once he is installed, you can improve him your own way, or wait for the next version. A new version replaces his program files, so keep a copy of your own changes.
+You don't need an AI for the first steps: close Jarvis, open him again, and say or type "Check everything". He tests himself and explains what is wrong. If a part is missing, run Jarvis Setup again and tick it.
+
+Still stuck? Ask your own AI assistant to help you fix it, then run Jarvis again. The code is open. Once he is installed, you can improve him your own way, or wait for the next version. A new version replaces his program files, so keep a copy of your own changes.
 
 ## STOP: check your computer first
 

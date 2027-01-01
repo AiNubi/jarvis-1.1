@@ -70,6 +70,13 @@ class Menu:
     def handle(self, method, path, query, body, headers):
         if method == "GET" and path == "state":
             return self.state(str(query.get("session") or "")[:80])
+        if method == "POST" and path == "adult":                         # the button on his page, pressed by hand
+            session = body.get("session")
+            if not isinstance(session, str) or not 0 < len(session) <= 80 or not local.conf().get("adult_model"):
+                raise ValueError
+            self.core.brain.adult.add(session)
+            self.core.brain.history.pop("adult:" + session, None)
+            return {"ok": True, "say": "Adult mode is on, sir. I cannot see your notes in here, and I should not be trusted with facts."}
         if method == "POST" and path == "choose":
             section, value = {"studio": "films", "brain": "model"}.get(body.get("what")), body.get("value")
             allowed = [i for i, *_ in (STUDIO_NAMES if section == "films" else BRAINS)]

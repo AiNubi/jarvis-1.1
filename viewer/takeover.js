@@ -33,28 +33,39 @@ async function watch() {
         return tell(s.say);
       }
     }
-  } finally { clearInterval(timer); watching = false; setTimeout(() => { if (!watching) $('#drive').hidden = true; }, 6000); }
+  } finally { clearInterval(timer); watching = false; setTimeout(() => { if (!watching && !waiting) $('#drive').hidden = true; }, 6000); }
 }
+// A voice can be copied or played from a recording, so only a real click may start him
+const goButton = Object.assign(document.createElement('button'), {id: 'drive-go', type: 'button', textContent: 'Go ahead', hidden: true});
+$('#drive-stop').before(goButton);
+goButton.onclick = e => { if (e.isTrusted && waiting) begin(...waiting); };
+function offer(task, ...start) {
+  waiting = start; goButton.hidden = false;
+  if (watching) return;
+  const li = document.createElement('li'); li.className = 'say'; li.textContent = task;
+  $('#drive-model').textContent = 'Shall I begin?'; $('#drive-time').textContent = ''; $('#drive-log').replaceChildren(li); $('#drive').hidden = false;
+}
+function unask() { waiting = false; goButton.hidden = true; if (!watching) $('#drive').hidden = true; }
 async function begin(url, body) {
-  waiting = false;
+  unask();
   const r = await post(url, body);
   const said = tell(r.say);
   if (r.ok) { talking = said.then(() => { talking = null; if (next !== null) { const t = next; next = null; narrate(t); } }); watch(); }
 }
 const P = '^\\W*(?:(?:ok|okay|now|please|jarvis)[\\s,]+)*';
-const ask = async (task, where) => { const r = await post('/hands/ask', {task, where}); waiting = !!r.ok; await tell(r.say); }, task = m => ask(m[1].trim());
+const ask = async (task, where) => { const r = await post('/hands/ask', {task, where}); if (r.ok) offer(task, '/hands/go', {}); else unask(); await tell(r.say); }, task = m => ask(m[1].trim());
 route('take over', new RegExp(P + 'take over(?:\\s+and|\\s*,|\\s*:)?\\s+(.+)$', 'is'), task);
 route('do this for me', new RegExp(P + 'do this for me(?:\\s*[,:.]|\\s+and)?\\s+(.+)$', 'is'), task);
-route('go ahead', /^\W*(?:(?:yes|ok|okay|right|jarvis|please)[\s,]+)*go ahead(?:[\s,]+(?:please|jarvis|now|then))*\W*$/i, () => waiting ? begin('/hands/go', {}) : false);
-route('never mind', /^\W*(?:never ?mind|forget it|don'?t|no(?: thanks?| thank you)?|cancel(?: (?:it|that))?)\W*$/i, async () => { if (!waiting) return false; waiting = false; await post('/hands/drop'); await tell('Very good, sir. I shall leave it alone.'); });
+route('go ahead', /^\W*(?:(?:yes|ok|okay|right|jarvis|please)[\s,]+)*go ahead(?:[\s,]+(?:please|jarvis|now|then))*\W*$/i, async () => { if (!waiting) return false; await tell('To be safe I need your own click for that, sir. Press Go ahead on the screen.'); });
+route('never mind', /^\W*(?:never ?mind|forget it|don'?t|no(?: thanks?| thank you)?|cancel(?: (?:it|that))?)\W*$/i, async () => { if (!waiting) return false; unask(); await post('/hands/drop'); await tell('Very good, sir. I shall leave it alone.'); });
 
 const N = {twelve: 12, 'twenty-four': 24, 'twenty four': 24, 'forty-eight': 48, 'forty eight': 48};
 const pieces = t => { const m = /\b(\d{1,3})\b|\b(twelve|twenty[- ]four|forty[- ]eight)\b/i.exec(t); return m ? (m[1] ? +m[1] : N[m[2].toLowerCase()]) : 24; };
-route('solve puzzle', new RegExp(P + '(?:solve|finish|do|complete)\\b[^.]{0,40}\\b(?:puzzle|jigsaw)\\b', 'i'), (m, text) => begin('/hands/solve', {n: pieces(text)}));
+route('solve puzzle', new RegExp(P + '(?:solve|finish|do|complete)\\b[^.]{0,40}\\b(?:puzzle|jigsaw)\\b', 'i'), async (m, text) => { offer('Solve the puzzle', '/hands/solve', {n: pieces(text)}); await tell('I shall need the mouse for that, sir. Press Go ahead on the screen.'); });
 route('open puzzle', new RegExp(P + '(?:open|give me|show me|start|bring up|get me|i want)\\b[^.]{0,40}\\b(?:puzzle|jigsaw)\\b', 'i'), async (m, text) => tell((await post('/hands/puzzle', {n: pieces(text)})).say));
 
-const stop = () => { if (watching) post('/hands/stop'); if (waiting) { waiting = false; post('/hands/drop'); } };
+const stop = () => { if (watching) post('/hands/stop'); if (waiting) { unask(); post('/hands/drop'); } };
 STOPPERS.push(stop); $('#drive-stop').onclick = stop;
 get('/hands/state?since=0').then(s => { if (s?.status === 'running') watch(); });   // a reloaded page picks the drive up again
-window.Takeover = {watch, ask, narrate, pieces, get waiting() { return waiting; }, get watching() { return watching; }};
+window.Takeover = {watch, ask, narrate, pieces, get waiting() { return !!waiting; }, get watching() { return watching; }};
 })();

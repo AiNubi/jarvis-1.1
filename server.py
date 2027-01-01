@@ -204,10 +204,11 @@ def chat(brain, message, session="default"):
             on = (switch.group(1) or switch.group(2) or "on").lower() == "on"
             if on and not local.conf().get("adult_model"):
                 return {"answer": "No adult brain is set in config.json, sir.", "nodes": [], "model": None}
-            brain.adult.add(session) if on else brain.adult.discard(session)
+            if on:                                                       # a voice can be copied, so only a click on his page turns it on (menu.py)
+                return {"answer": "To be safe, adult mode needs your own click, sir. Open the menu, choose Adult mode, and press the button.", "nodes": [], "model": None}
+            brain.adult.discard(session)
             brain.history.pop("adult:" + session, None)
-            return {"answer": "Adult mode is on, sir. I cannot see your notes in here, and I should not be trusted with facts." if on else
-                    "Adult mode is off, sir, and forgotten. Your notes are back in view.", "nodes": [], "model": None}
+            return {"answer": "Adult mode is off, sir, and forgotten. Your notes are back in view.", "nodes": [], "model": None}
         if session in brain.adult:
             return adult_chat(brain, message, session)
         model_id = model.section("model").get("model")
